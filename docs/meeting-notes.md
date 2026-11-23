@@ -1,4 +1,10 @@
 # 2026-11-23
+- Får vi köra detta på LTUs nät?
+
+- Labels
+	- Basic/advanced interface
+	- Urgent
+
 - Visa bode plot
 	- Amplitud
 	- Fas
