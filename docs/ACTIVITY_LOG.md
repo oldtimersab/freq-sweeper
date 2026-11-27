@@ -10,7 +10,7 @@
 
 *Vad ville gruppen åstadkomma den här veckan? Under en sprint: Sprint Goal.*
 
-- Hålla det första veckomötet med PO och få synpunkter på designdokumentet.
+- Få synpunkter av PO på designdokumentet.
 
 - Få ett dokument för projektmöten på plats i repot.
 
@@ -18,7 +18,7 @@
 
 *Det som blev klart eller kom en bit på väg, med länk till issue eller pull request.*
 
-- Det första veckomötet med PO hölls måndagen 2026-11-23.[Mötesanteckningarna](https://github.com/oldtimersab/freq-sweeper/blob/main/docs/meeting-notes.md) finns i repot.
+- Löpande veckomötet med PO hölls måndagen 2026-11-23. [Mötesanteckningarna](https://github.com/oldtimersab/freq-sweeper/blob/main/docs/meeting-notes.md) finns i repot.
   
 - [Designdokumentet](https://github.com/oldtimersab/freq-sweeper/issues/4) godkändes av PO
 
@@ -48,6 +48,7 @@ Beslutat på veckomötet med PO 2026-11-23:
 *Vad som hindrade er eller är oklart, och vem som tar tag i det. Vad ni behöver
 från PO.*
 
+- Inget hinder i nuläget
 
 ### 5. Vad vi ändrar till nästa vecka
 
@@ -63,6 +64,7 @@ från PO.*
 *Var gruppen använde AI-verktyg, enligt beslutet med handledaren, och vem som granskade
 resultatet. Skriv "ingen" om ni inte använde AI.*
 
+- Ingen
 
 ### 7. Plan och utfall (frivilligt, från gruppens planering)
 
