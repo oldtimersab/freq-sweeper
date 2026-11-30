@@ -1,5 +1,26 @@
+# 2026-11-30
+
+## Frontend-idéer med AI
+- Rutor med de olika instrumenten
+	- Är de låsta?
+	- Är de påslagna?
+	- Klicka på mätresultat
+		- Graf med frekvenssvep
+
+## Hinder
+- Lista med hinder skapad
+
+## Kommunikation
+	- USB krångligt för olika plattformar
+	- TCP bättre
+- Testa kommunikationen idag
+- Köp in USB-nätverkskort
+
+## Backlog
+- Backlog skapad, men inte redo än
+- Joakim sätter prioritet om ungefär 2 veckor
+
 # 2026-11-23
-- Får vi köra detta på LTUs nät?
 
 - Labels
 	- Basic/advanced interface
