@@ -1,8 +1,9 @@
-﻿@using Microsoft.AspNetCore.Authentication
+﻿@using FreqSweeper.Data
+@using FreqSweeper.Models.Entities
+@using Microsoft.AspNetCore.Authentication
 @using Microsoft.AspNetCore.Identity
-@using FreqSweeper.Data
 
-@inject SignInManager<ApplicationUser> SignInManager
+@inject SignInManager<User> SignInManager
 @inject IdentityRedirectManager RedirectManager
 
 @if (externalLogins.Length == 0)
