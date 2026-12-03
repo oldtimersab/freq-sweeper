@@ -7,7 +7,7 @@ namespace FreqSweeper.Data.Repositories;
 
 public class MeasurementRepository(ApplicationDbContext db)
 {
-    public async Task<List<MeasurementListItemDto>> LoadMeasurementListAsync(
+    public async Task<List<MeasurementListItem>> LoadMeasurementListAsync(
         Guid userId, CancellationToken ct = default)
     {
         var isAdmin = await db.Users.AnyAsync(
@@ -22,7 +22,7 @@ public class MeasurementRepository(ApplicationDbContext db)
         }
 
         return await query
-            .Select(m => new MeasurementListItemDto
+            .Select(m => new MeasurementListItem
             {
                 Id = m.Id,
                 MeasurementName = m.Name,

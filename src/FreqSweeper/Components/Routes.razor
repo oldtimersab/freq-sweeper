@@ -1,11 +1,25 @@
 ﻿@using FreqSweeper.Components.Account.Shared
 <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
-        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+        <AuthorizeView>
+            <Authorized Context="authState">
+                <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+                    <NotAuthorized>
+                        <RedirectToLogin />
+                    </NotAuthorized>
+                </AuthorizeRouteView>
+            </Authorized>
             <NotAuthorized>
-                <RedirectToLogin />
+                @if (routeData.PageType.IsDefined(typeof(AllowAnonymousAttribute), inherit: true))
+                {
+                    <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+                }
+                else
+                {
+                    <RedirectToLogin />
+                }
             </NotAuthorized>
-        </AuthorizeRouteView>
+        </AuthorizeView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>

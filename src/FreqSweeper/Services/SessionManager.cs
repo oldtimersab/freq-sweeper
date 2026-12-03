@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
+using FreqSweeper.Application;
 using FreqSweeper.Data;
 using FreqSweeper.Models.Dtos;
 using FreqSweeper.Models.Entities;
@@ -19,6 +20,12 @@ public sealed class SessionManager(
     readonly Dictionary<Guid, Guid> _instrumentRunIds = [];
     readonly Dictionary<Guid, ListSubscriber> _listSubscribers = [];
     bool _disposed;
+
+    public async Task<InstrumentStateSubscription>
+    SubscribeToInstrumentStateAsync(AuthenticatedCircuit connection)
+    {
+        throw new NotImplementedException();
+    }
 
     public async Task<Guid> StartMeasurementAsync(
         Guid userId,
@@ -124,7 +131,7 @@ public sealed class SessionManager(
         return true;
     }
 
-    public async Task<List<MeasurementListItemDto>> GetActiveMeasurementListAsync(
+    public async Task<List<MeasurementListItem>> GetActiveMeasurementListAsync(
         Guid userId,
         CancellationToken ct = default
     )

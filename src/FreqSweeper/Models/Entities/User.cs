@@ -9,6 +9,11 @@ namespace FreqSweeper.Models.Entities;
 public sealed class User : IdentityUser<Guid>, IEntity
 {
     /// <summary>
+    /// Name of this user that is safe to display to every other user.
+    /// </summary>
+    public required string DisplayName { get; set; }
+
+    /// <summary>
     /// Tells if this user have administrator privileges.
     /// </summary>
     public bool IsAdmin { get; set; }

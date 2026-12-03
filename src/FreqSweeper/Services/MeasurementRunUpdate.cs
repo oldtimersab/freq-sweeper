@@ -16,7 +16,7 @@ public sealed record MeasurementDataUpdate<TData>(TData Data)
 
 public abstract record MeasurementListUpdate;
 
-public sealed record MeasurementListItemUpserted(MeasurementListItemDto Item)
+public sealed record MeasurementListItemUpserted(MeasurementListItem Item)
     : MeasurementListUpdate;
 
 public sealed record MeasurementListItemRemoved(Guid MeasurementId)
