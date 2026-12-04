@@ -1,0 +1,114 @@
+/* ============================================================
+   Mätresultat — measurement detail page (T6)
+   Dark theme via fs- tokens; page-specific styles only, global
+   tokens live in wwwroot/app.css.
+   ============================================================ */
+
+.detail-page {
+    max-width: 1040px;
+}
+
+/* ---- Header -------------------------------------------------- */
+
+.detail-back {
+    display: inline-block;
+    margin-bottom: 0.5rem;
+    font-size: 0.8125rem;
+}
+
+.detail-header h1 {
+    margin-bottom: 0.75rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.detail-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+    margin-bottom: 1rem;
+    font-size: 0.875rem;
+}
+
+.detail-meta-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.detail-meta-label {
+    color: var(--fs-text-muted);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.detail-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* ---- Sections (plot cards + table card) ---------------------- */
+
+.detail-section {
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.detail-section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+}
+
+.detail-table-card {
+    overflow-x: auto;
+}
+
+/* Selected sweep point (T5 click select) — same tint as the plot marker */
+.detail-table tbody tr.selected,
+.detail-table tbody tr.selected td {
+    background-color: var(--fs-accent-tint);
+    color: var(--fs-text);
+}
+
+/* ---- Not found / error ---------------------------------------- */
+
+.detail-notfound-card {
+    padding: 2rem;
+}
+
+.detail-notfound-text {
+    color: var(--fs-text-muted);
+    margin-bottom: 1.25rem;
+}
+
+.detail-error {
+    color: var(--fs-status-error);
+    margin-bottom: 1rem;
+}
+
+/* ---- Rename modal ---------------------------------------------- */
+
+.detail-rename-backdrop {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.detail-rename-card {
+    width: min(420px, calc(100vw - 2rem));
+    padding: 1.5rem;
+}
+
+.detail-rename-card h2 {
+    font-size: 1.125rem;
+    margin-bottom: 1rem;
+}
+
+.detail-rename-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+}

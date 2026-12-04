@@ -1,0 +1,266 @@
+@*
+    Mätresultat — measurement detail page (T6). Wires together the pieces
+    built in T2–T5:
+
+    - Loads a FrequencySweepDto via MeasurementRepository.LoadFrequencySweepAsync
+      (single read; on circuit reconnect OnInitializedAsync runs again, so the
+      page re-hydrates from the database per the project guidelines).
+    - Header: name, instrument, user, start timestamp and duration.
+    - BodePlot (T3/T4 zoom + pan, T5 click-to-select) on top; TimeWaveformPlot
+      (T5) for the selected frequency below it; data table of all sweep points
+      with the selected row highlighted.
+    - Rename + delete per guidelines. Delete returns to the list page.
+      TODO: abort the live session via SessionManager when deleting an ongoing
+      run — with mock data all runs are completed, so the simple path is used.
+
+    Role-gated controls (Redigera/Radera) are hidden entirely for users who
+    neither own the measurement nor are admins — not just disabled.
+*@
+@page "/matningar/{id:guid}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@inject AuthenticationStateProvider AuthProvider
+@inject UserManager<User> UserManager
+@inject MeasurementRepository Repository
+@inject NavigationManager Navigation
+
+<PageTitle>FreqSweeper – Mätresultat</PageTitle>
+
+<div class="detail-page">
+  @if (!Loaded)
+  {
+    <p class="text-muted">Laddar…</p>
+  }
+  else if (NotFound)
+  {
+    <div class="card detail-notfound-card">
+      <h1>Mätresultat hittades inte</h1>
+      <p class="detail-notfound-text">
+        Inget mätresultat finns med den angivna identifieraren. Det kan ha
+        tagits bort, eller så är länken felaktig.
+      </p>
+      <a class="btn btn-outline-secondary" href="matningar">Tillbaka till listan</a>
+    </div>
+  }
+  else if (LoadError is not null)
+  {
+    <p class="detail-error">@LoadError</p>
+    <a class="btn btn-outline-secondary" href="matningar">Tillbaka till listan</a>
+  }
+  else if (_sweep is not null)
+  {
+    <div class="detail-header">
+      <a class="detail-back" href="matningar">← Tillbaka till listan</a>
+      <h1>@_sweep.Name</h1>
+      <div class="detail-meta">
+        <span class="detail-meta-item">
+          <span class="detail-meta-label">Instrument</span>
+          <span>@_sweep.InstrumentName</span>
+        </span>
+        <span class="detail-meta-item">
+          <span class="detail-meta-label">Användare</span>
+          <span>@(_sweep.UserName ?? "—")</span>
+        </span>
+        <span class="detail-meta-item">
+          <span class="detail-meta-label">Startad</span>
+          <span class="mono">@FormatStartedAt(_sweep.StartedAt)</span>
+        </span>
+        <span class="detail-meta-item">
+          <span class="detail-meta-label">Varaktighet</span>
+          <span class="mono">@FormatDuration(_sweep.CompletedAt - _sweep.StartedAt)</span>
+        </span>
+      </div>
+      @if (CanManage)
+      {
+        <div class="detail-actions">
+          <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="StartRename">Redigera</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" @onclick="DeleteSweep">Radera</button>
+        </div>
+      }
+    </div>
+
+    <div class="card detail-section">
+      <BodePlot Points="_sweep.Points"
+                Title="Frekvenssvar (amplitud och fas)"
+                OnFrequencySelected="OnPointSelected"
+                SelectedFrequency="_selected?.Frequency" />
+    </div>
+
+    <div class="card detail-section">
+      <TimeWaveformPlot Frequency="_selected?.Frequency ?? 0"
+                        Amplitude="_selected?.OutputVoltage ?? 0"
+                        PhaseDegrees="_selected?.Phase ?? 0"
+                        Title="Vågform i tidsdomänen" />
+    </div>
+
+    <div class="card detail-section detail-table-card">
+      <h2 class="detail-section-title">Mätpunkter</h2>
+      <table class="table table-hover align-middle mb-0 detail-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Frekvens</th>
+            <th>Utgångsspänning (V)</th>
+            <th>Fas (°)</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (var i = 0; i < _sweep.Points.Count; i++)
+          {
+            var point = _sweep.Points[i];
+            <tr class="@(_selected is not null && ReferenceEquals(_selected, point) ? "selected" : "")">
+              <td class="text-muted">@i + 1</td>
+              <td class="mono">@BodePlotGeometry.FormatFrequency(point.Frequency)</td>
+              <td class="mono">@BodePlotGeometry.FormatNumber(point.OutputVoltage)</td>
+              <td class="mono">@BodePlotGeometry.FormatNumber(point.Phase)</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (Renaming)
+{
+  <div class="fs-backdrop detail-rename-backdrop" @onclick="CancelRename">
+    <div class="card detail-rename-card" @onclick:stopPropagation="true">
+      <h2>Byt namn på mätresultat</h2>
+      <input type="text" class="form-control" placeholder="Namn" @bind="RenameText" />
+      <div class="detail-rename-actions">
+        <button type="button" class="btn btn-outline-secondary" @onclick="CancelRename">Avbryt</button>
+        <button type="button" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(RenameText)"
+                @onclick="SaveRename">
+          Spara
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@code {
+  private static readonly CultureInfo SvSe = new("sv-SE");
+
+  [Parameter] public Guid id { get; set; }
+
+  bool Loaded;
+  bool NotFound;
+  bool IsAdmin;
+  string? LoadError;
+  Guid? CurrentUserId;
+  string? CurrentUserName;
+
+  FrequencySweepDto? _sweep;
+
+  // T5 — the sweep point selected by clicking the Bode plot. Drives the
+  // waveform plot below and the highlighted table row.
+  FrequencySweepPointDto? _selected;
+
+  bool Renaming;
+  string RenameText = "";
+
+  /// <summary>Admins manage everything; students only their own results.</summary>
+  bool CanManage =>
+      IsAdmin || (CurrentUserName is not null && _sweep?.UserName == CurrentUserName);
+
+  protected override async Task OnInitializedAsync()
+  {
+    var authState = await AuthProvider.GetAuthenticationStateAsync();
+    IsAdmin = authState.User.FindFirst("IsAdmin")?.Value == "true" || authState.User.IsInRole("Admin");
+
+    // The user ID lives in the NameIdentifier claim; Identity.Name holds
+    // the username (same convention as the list page).
+    var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (Guid.TryParse(userId, out var parsedUserId))
+    {
+      CurrentUserId = parsedUserId;
+      CurrentUserName = (await UserManager.GetUserAsync(authState.User))?.UserName;
+
+      try
+      {
+        _sweep = await Repository.LoadFrequencySweepAsync(id);
+      }
+      catch (InvalidOperationException)
+      {
+        // LoadFrequencySweepAsync uses SingleAsync: no row for this id.
+        NotFound = true;
+      }
+      catch (Exception)
+      {
+        LoadError = "Kunde inte läsa mätresultat.";
+      }
+    }
+    else
+    {
+      LoadError = "Ingen inloggad användare.";
+    }
+
+    Loaded = true;
+  }
+
+  /// <summary>T5 — Bode plot click: select the nearest sweep point.</summary>
+  private void OnPointSelected(FrequencySweepPointDto point) => _selected = point;
+
+  private static string FormatStartedAt(DateTime utc) =>
+      utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", SvSe);
+
+  private static string FormatDuration(TimeSpan duration) =>
+      duration.TotalHours >= 1
+          ? $"{(int)duration.TotalHours} h {duration.Minutes} min"
+          : $"{duration.Minutes} min";
+
+  private void StartRename()
+  {
+    if (_sweep is null)
+    {
+      return;
+    }
+
+    Renaming = true;
+    RenameText = _sweep.Name;
+  }
+
+  private void CancelRename() => Renaming = false;
+
+  private async Task SaveRename()
+  {
+    if (_sweep is null || CurrentUserId is null)
+    {
+      return;
+    }
+
+    var newName = RenameText.Trim();
+    if (newName.Length == 0)
+    {
+      return;
+    }
+
+    if (await Repository.RenameAsync(_sweep.Id, newName, CurrentUserId.Value, IsAdmin))
+    {
+      _sweep = _sweep with { Name = newName };
+    }
+
+    Renaming = false;
+  }
+
+  private async Task DeleteSweep()
+  {
+    if (_sweep is null || CurrentUserId is null)
+    {
+      return;
+    }
+
+    // TODO: abort the live session via SessionManager when deleting an
+    // ongoing run. With mock data all runs are completed, so the simple
+    // delete path is sufficient for now.
+    if (await Repository.DeleteAsync(_sweep.Id, CurrentUserId.Value, IsAdmin))
+    {
+      // Per guidelines: deleting returns to the previous page (the list).
+      Navigation.NavigateTo("/matningar");
+    }
+  }
+}

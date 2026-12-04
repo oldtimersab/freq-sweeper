@@ -1,0 +1,152 @@
+@*
+    TimeWaveformPlot — time-domain waveform for one selected sweep point (T5).
+
+    PO requirement: clicking the Bode plot shows the time-domain graph for
+    that frequency. Per the agreed T5 decision we do NOT store time-domain
+    samples: the waveform is synthesized on demand from the selected point as
+    v(t) = A·sin(2πft + φ) with A = OutputVoltage and φ = Phase (see also the
+    TODO in Models/Entities/FrequencySweepPoint.cs — persisting raw
+    oscilloscope samples is a separate schema decision for the group).
+
+    All coordinate math lives in TimeWaveformPlotGeometry.cs. No JavaScript,
+    no new packages; pure SVG in Razor markup, dark theme via fs- tokens.
+
+    NOTE: SVG <text> elements are built as a MarkupString because the Razor
+    compiler reserves <text> for its own implicit text directive (RZ1023).
+*@
+@using System.Globalization
+@using System.Text
+@* Only TimeWaveformPlotGeometry is imported statically: it overlaps with
+   BodePlotGeometry in several constant names (CanvasWidth, PlotLeft, ...),
+   so the shared helpers from that class are qualified explicitly. *@
+@using static FreqSweeper.Components.Shared.TimeWaveformPlotGeometry
+
+<div class="waveform-plot">
+  @if (!string.IsNullOrWhiteSpace(Title))
+  {
+    <h2 class="waveform-plot-title">@Title</h2>
+  }
+
+  @if (Frequency <= 0)
+  {
+    <div class="waveform-plot-empty">Välj en frekvens i Bode-plotten för att se vågformen.</div>
+  }
+  else
+  {
+    <div class="waveform-info mono" title="Parametrar för den valda frekvenspunkten">
+      f = @BodePlotGeometry.FormatFrequency(Frequency) · T = @FormatTime(Period(Frequency)) · A = @BodePlotGeometry.FormatNumber(Amplitude) V · φ = @BodePlotGeometry.FormatNumber(PhaseDegrees)°
+    </div>
+
+    <svg class="waveform-plot-svg" viewBox="0 0 @CanvasWidth @CanvasHeight" style="width: @(CanvasWidth.ToString(CultureInfo.InvariantCulture)) px" role="img" aria-label="@AriaLabel">
+      <rect class="waveform-panel-bg" x="@PlotLeft" y="@PanelTop" width="@PlotWidth" height="@PanelHeight" />
+
+      <g class="waveform-grid">
+        @foreach (var t in TimeTicks)
+        {
+          var gx = MapTimeX(t, TMin, TMax, PlotLeft, PlotRight);
+          <line x1="@Attr(gx)" y1="@PanelTop" x2="@Attr(gx)" y2="@PanelBottom" />
+        }
+        @foreach (var v in VoltTicks)
+        {
+          var gy = BodePlotGeometry.MapY(v, VMin, VMax, PanelTop, PanelBottom);
+          <line x1="@PlotLeft" y1="@Attr(gy)" x2="@PlotRight" y2="@Attr(gy)" />
+        }
+      </g>
+
+      <polyline class="waveform-trace" fill="none" points="@TracePointsAttr" />
+
+      @((MarkupString)TextElements)
+    </svg>
+  }
+</div>
+
+@code {
+  /// <summary>Frequency of the selected sweep point, in Hz.</summary>
+  [Parameter] public double Frequency { get; set; }
+
+  /// <summary>Amplitude in volts (the point's OutputVoltage).</summary>
+  [Parameter] public double Amplitude { get; set; }
+
+  /// <summary>Phase in degrees (the point's Phase).</summary>
+  [Parameter] public double PhaseDegrees { get; set; }
+
+  [Parameter] public string? Title { get; set; }
+
+  // Rendered view data, recomputed in Refresh.
+  double TMin, TMax, VMin, VMax;
+  List<double> TimeTicks = [];
+  List<double> VoltTicks = [];
+  string TracePointsAttr = "";
+  string TextElements = "";
+  string AriaLabel = "Tidsdomänsvågform för vald frekvens";
+
+  protected override void OnParametersSet()
+  {
+    Refresh();
+
+    AriaLabel = string.IsNullOrWhiteSpace(Title) ? "Tidsdomänsvågform för vald frekvens" : Title;
+  }
+
+  /// <summary>Recomputes the trace, ranges, ticks and labels.</summary>
+  private void Refresh()
+  {
+    TimeTicks = [];
+    VoltTicks = [];
+    TracePointsAttr = "";
+    TextElements = "";
+
+    if (Frequency <= 0)
+    {
+      return;
+    }
+
+    (TMin, TMax) = TimeRange(Frequency);
+    (VMin, VMax) = VoltageRange(Amplitude);
+
+    TimeTicks = BodePlotGeometry.LinearTicks(TMin, TMax);
+    VoltTicks = BodePlotGeometry.LinearTicks(VMin, VMax);
+
+    TracePointsAttr = string.Join(' ', WaveformTrace(Frequency, Amplitude, PhaseDegrees).Select(p =>
+        $"{Attr(MapTimeX(p.Time, TMin, TMax, PlotLeft, PlotRight))}," +
+        $"{Attr(BodePlotGeometry.MapY(p.Voltage, VMin, VMax, PanelTop, PanelBottom))}"));
+
+    TextElements = BuildTextElements();
+  }
+
+  /// <summary>
+  /// Builds all SVG &lt;text&gt; label elements as a raw HTML string (see the
+  /// RZ1023 note in the file header).
+  /// </summary>
+  private string BuildTextElements()
+  {
+    var sb = new StringBuilder(512);
+
+    // Axis unit label.
+    sb.Append($"<text class=\"waveform-axis-unit\" x=\"{Attr(PlotLeft)}\" y=\"{Attr(PanelTop - 10)}\">Spänning (V)</text>");
+
+    // Voltage tick labels (left axis).
+    foreach (var v in VoltTicks)
+    {
+      var ty = BodePlotGeometry.MapY(v, VMin, VMax, PanelTop, PanelBottom);
+      sb.Append($"<text class=\"waveform-tick-label\" x=\"{Attr(PlotLeft - 8)}\" y=\"{Attr(ty)}\" text-anchor=\"end\" dominant-baseline=\"central\">{BodePlotGeometry.FormatNumber(v)}</text>");
+    }
+
+    // Time tick labels (bottom axis).
+    foreach (var t in TimeTicks)
+    {
+      var tx = MapTimeX(t, TMin, TMax, PlotLeft, PlotRight);
+      sb.Append($"<text class=\"waveform-tick-label\" x=\"{Attr(tx)}\" y=\"{Attr(PanelBottom + 20)}\" text-anchor=\"middle\">{FormatTime(t)}</text>");
+    }
+
+    // X-axis title.
+    sb.Append($"<text class=\"waveform-axis-title\" x=\"{Attr(PlotLeft + PlotWidth / 2)}\" y=\"{Attr(PanelBottom + 44)}\" text-anchor=\"middle\">Tid</text>");
+
+    return sb.ToString();
+  }
+
+  /// <summary>
+  /// SVG attribute numbers must use the invariant culture so the decimal
+  /// separator is a dot regardless of server culture.
+  /// </summary>
+  private static string Attr(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

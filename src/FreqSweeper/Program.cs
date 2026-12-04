@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using FreqSweeper.Components;
 using FreqSweeper.Components.Account;
 using FreqSweeper.Data;
+using FreqSweeper.Data.Repositories;
+using FreqSweeper.Data.Seeding;
 using FreqSweeper.Services;
 using FreqSweeper.Models.Entities;
 
@@ -31,6 +33,12 @@ builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 builder.Services.AddSingleton<SessionFactory>();
 builder.Services.AddSingleton<SessionManager>();
 
+// Repositories create their own DbContext from the factory (ApplicationDbContext
+// is registered via AddDbContextFactory, not as a scoped service) and dispose
+// it when their DI scope ends.
+builder.Services.AddScoped(sp => new MeasurementRepository(
+    sp.GetRequiredService<IDbContextFactory<ApplicationDbContext>>().CreateDbContext()));
+
 builder.Services.AddIdentityCore<User>(options =>
     {
         options.SignIn.RequireConfirmedAccount = true;
@@ -43,6 +51,24 @@ builder.Services.AddIdentityCore<User>(options =>
 builder.Services.AddSingleton<IEmailSender<User>, IdentityNoOpEmailSender>();
 
 var app = builder.Build();
+
+// Seed mock measurement data so the measurement pages can be developed
+// without a physical RTB22. Development only; never runs in Production.
+if (builder.Environment.IsDevelopment())
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        await MockMeasurementSeeder.SeedAsync(scope.ServiceProvider);
+    }
+    catch (Exception ex)
+    {
+        // Don't prevent the app from starting (e.g. migrations not applied yet;
+        // apply them via /efcore-migrations and restart).
+        app.Logger.LogError(
+            ex, "Mock measurement seeding failed; continuing without seeded data.");
+    }
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

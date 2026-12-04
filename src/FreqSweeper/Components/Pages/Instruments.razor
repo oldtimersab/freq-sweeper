@@ -1,0 +1,85 @@
+@page "/"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject AuthenticationStateProvider AuthProvider
+
+<PageTitle>FreqSweeper – Instrument</PageTitle>
+
+<div class="instruments-page">
+  <div class="instruments-header">
+    <div>
+      <h1>Instrument</h1>
+      <p class="instruments-subtitle">Konfigurerade instrument och status</p>
+    </div>
+
+    @if (IsAdmin)
+    {
+      <button type="button" class="btn btn-primary instruments-add-btn">+ Lägg till instrument</button>
+    }
+  </div>
+
+  <div class="instrument-grid">
+    @foreach (var card in Cards)
+    {
+      <InstrumentCard Model="card" />
+    }
+  </div>
+</div>
+
+@code {
+  bool IsAdmin;
+  List<InstrumentCardDto> Cards = [];
+
+  protected override async Task OnInitializedAsync()
+  {
+    var authState = await AuthProvider.GetAuthenticationStateAsync();
+    IsAdmin = authState.User.FindFirst("IsAdmin")?.Value == "true" || authState.User.IsInRole("Admin");
+
+    // TODO: load real data — instruments from the database joined with
+    // SessionManager active runs, plus a liveness check for online/offline.
+    // Also add timer-based polling of progress while any card is busy.
+    Cards = BuildSampleCards(IsAdmin, authState.User.Identity?.Name);
+  }
+
+  /// <summary>
+  /// Sample data mirroring the three cards in docs/freqsweeper-instruments.svg.
+  /// </summary>
+  private static List<InstrumentCardDto> BuildSampleCards(bool isAdmin, string? currentUserName) =>
+  [
+      new()
+        {
+            Id = Guid.NewGuid(),
+            Title = "RTB22 · #1",
+            ConnectionLine = "Ethernet · 192.168.1.42:5025",
+            IdentifierLine = "MAC A4:B1:C2:D3:E4:F5",
+            Status = InstrumentStatus.Online,
+            CanStartSession = true,
+            CanManage = isAdmin
+        },
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Title = "RTB22 · #2",
+            ConnectionLine = "USB · port 3",
+            IdentifierLine = "SN RTB22-2024-0091",
+            Status = InstrumentStatus.Busy,
+            ActiveSessionUserName = "user.name",
+            ActiveOperationLabel = "frequency sweep",
+            ProgressPercentage = 74,
+            CanAbortSession = isAdmin || currentUserName == "user.name",
+            CanManage = isAdmin
+        },
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Title = "RTB22 · #3",
+            ConnectionLine = "Ethernet · 192.168.1.57:5025",
+            IdentifierLine = "MAC A4:B1:C2:D3:E4:F9",
+            Status = InstrumentStatus.Offline,
+            LastOnlineAtLocal = new DateTime(2026, 11, 28, 12, 4, 0),
+            CanStartSession = false,
+            CanManage = isAdmin
+        }
+  ];
+}

@@ -1,0 +1,118 @@
+/* BodePlot — frequency-response plot (T3 + T4 zoom/pan, T5 selection marker).
+   Dark theme via fs- tokens. */
+
+.bode-plot {
+    background-color: var(--fs-surface);
+    border: 1px solid var(--fs-border);
+    border-radius: var(--fs-radius-lg);
+    padding: 1rem 1.25rem 1.25rem;
+}
+
+.bode-plot-title {
+    margin: 0 0 .75rem;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+/* The SVG is rendered at a fixed pixel size equal to its viewBox (inline
+   style, CanvasWidth px) so that 1 CSS px == 1 viewBox unit and mouse
+   OffsetX can be used directly in the pan math without JS measurement.
+   On narrow screens this wrapper scrolls horizontally instead. */
+.bode-scroll {
+    overflow-x: auto;
+}
+
+.bode-plot-svg {
+    display: block;
+    height: auto;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.bode-plot-svg.dragging {
+    cursor: grabbing;
+}
+
+/* T4 — zoom/pan toolbar */
+.bode-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    flex-wrap: wrap;
+    margin-bottom: .5rem;
+}
+
+.bode-range {
+    color: var(--fs-text-muted);
+    font-size: 13px;
+}
+
+.bode-zoom-controls {
+    display: flex;
+    gap: .25rem;
+}
+
+.bode-panel-bg {
+    fill: var(--fs-chart-bg);
+    stroke: var(--fs-border);
+    stroke-width: 1;
+}
+
+.bode-grid line {
+    stroke: var(--fs-chart-grid);
+    stroke-width: 1;
+}
+
+.bode-trace {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.bode-trace-amplitude {
+    stroke: var(--fs-chart-series-1);
+}
+
+.bode-trace-phase {
+    stroke: var(--fs-chart-series-2);
+}
+
+/* T5 — selected-frequency marker (amber stands out against the cyan traces) */
+.bode-selection line {
+    stroke: var(--fs-status-offline);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+}
+
+.bode-selection circle {
+    fill: var(--fs-status-offline);
+    stroke: var(--fs-chart-bg);
+    stroke-width: 1.5;
+}
+
+.bode-selection-label {
+    fill: var(--fs-status-offline);
+    font-family: var(--fs-font-mono);
+    font-size: 13px;
+}
+
+.bode-tick-label {
+    fill: var(--fs-text-muted);
+    font-family: var(--fs-font-mono);
+    font-size: 13px;
+}
+
+.bode-axis-unit,
+.bode-axis-title {
+    fill: var(--fs-text-muted);
+    font-size: 14px;
+}
+
+.bode-plot-empty {
+    color: var(--fs-text-muted);
+    text-align: center;
+    padding: 2.5rem 0;
+}

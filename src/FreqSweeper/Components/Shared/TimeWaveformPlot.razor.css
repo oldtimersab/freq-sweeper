@@ -1,0 +1,64 @@
+/* TimeWaveformPlot — time-domain waveform for the selected frequency (T5).
+   Dark theme via fs- tokens. */
+
+.waveform-plot {
+    background-color: var(--fs-surface);
+    border: 1px solid var(--fs-border);
+    border-radius: var(--fs-radius-lg);
+    padding: 1rem 1.25rem 1.25rem;
+}
+
+.waveform-plot-title {
+    margin: 0 0 .75rem;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+/* Selected point parameters (f, T, A, φ) shown above the plot. */
+.waveform-info {
+    color: var(--fs-text-muted);
+    font-size: 13px;
+    margin-bottom: .5rem;
+}
+
+.waveform-plot-svg {
+    display: block;
+    height: auto;
+}
+
+.waveform-panel-bg {
+    fill: var(--fs-chart-bg);
+    stroke: var(--fs-border);
+    stroke-width: 1;
+}
+
+.waveform-grid line {
+    stroke: var(--fs-chart-grid);
+    stroke-width: 1;
+}
+
+.waveform-trace {
+    fill: none;
+    stroke: var(--fs-chart-series-1);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.waveform-tick-label {
+    fill: var(--fs-text-muted);
+    font-family: var(--fs-font-mono);
+    font-size: 13px;
+}
+
+.waveform-axis-unit,
+.waveform-axis-title {
+    fill: var(--fs-text-muted);
+    font-size: 14px;
+}
+
+.waveform-plot-empty {
+    color: var(--fs-text-muted);
+    text-align: center;
+    padding: 2.5rem 0;
+}

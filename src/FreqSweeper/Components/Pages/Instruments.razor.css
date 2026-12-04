@@ -1,0 +1,26 @@
+/* Instrument page — visual reference: docs/freqsweeper-instruments.svg */
+
+.instruments-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.instruments-page h1 {
+    margin: 0;
+    font-size: 1.625rem; /* 26px */
+    font-weight: 700;
+}
+
+.instruments-subtitle {
+    margin: .25rem 0 0;
+    font-size: .8125rem; /* 13px */
+    color: var(--fs-text-muted);
+}
+
+.instruments-add-btn {
+    font-weight: 700;
+    white-space: nowrap;
+}

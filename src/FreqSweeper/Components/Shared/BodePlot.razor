@@ -1,0 +1,471 @@
+@*
+    BodePlot — frequency-response plot (T3 static rendering, T4 zoom/pan).
+
+    Renders a frequency sweep as an SVG Bode plot: log10 frequency on the
+    shared x-axis, amplitude in dB in the top panel (left axis) and phase in
+    degrees in the bottom panel (right axis). All coordinate math lives in
+    BodePlotGeometry.cs. No JavaScript; interactivity (T4 zoom/pan, T5 click
+    select) is handled in C# over the Blazor circuit.
+
+    T4 — view window:
+    - The visible frequency range is pure component state (ViewFMin/ViewFMax),
+      defaulting to the full data extent. Zoom in/out/reset buttons and
+      drag-to-pan (SVG mouse events) only change this window; no database
+      re-fetch, so it works identically with mock and live data.
+    - Points outside the window are clipped in C# before rendering (the two
+      nearest out-of-window neighbours are kept so the trace reaches the
+      panel edges; per-panel SVG clipPaths trim the overflow).
+    - The dB/degree axes re-fit to the visible points when zooming.
+    - Drag math uses MouseEventArgs.OffsetX directly: the SVG renders at
+      exactly CanvasWidth px (inline style), so 1 CSS px == 1 viewBox unit
+      and no DOM measurement is needed. On narrow screens the plot scrolls
+      horizontally instead of shrinking (constant tick-label density).
+    - Wheel-zoom is deliberately not implemented: it would need a co-located
+      .razor.js module, and the buttons cover the PO requirement. Add later
+      if wanted.
+
+    T5 — click-to-select frequency:
+    - A mouse down+up without meaningful movement (< 3 px) is a click; it maps
+      the x-position to a frequency (BodePlotGeometry.FrequencyAt) and invokes
+      OnFrequencySelected with the nearest sweep point in log10-frequency
+      space — the same metric as the x-axis, so "nearest" matches what the eye
+      sees. Drag-to-pan (T4) is unaffected.
+    - SelectedFrequency (supplied by the host page) draws a dashed vertical
+      marker with dots on both traces at the matching data point, plus a small
+      frequency label. The marker re-evaluates on every render, so it stays in
+      place while zooming/panning.
+
+    NOTE: SVG <text> elements are built as a MarkupString because the Razor
+    compiler reserves <text> for its own implicit text directive (RZ1023).
+*@
+@using System.Globalization
+@using System.Text
+@using Microsoft.AspNetCore.Components.Web
+@using static FreqSweeper.Components.Shared.BodePlotGeometry
+
+<div class="bode-plot">
+  @if (!string.IsNullOrWhiteSpace(Title))
+  {
+    <h2 class="bode-plot-title">@Title</h2>
+  }
+
+  @if (Points is null || Points.Count == 0)
+  {
+    <div class="bode-plot-empty">Inga datapunkter att visa.</div>
+  }
+  else
+  {
+    <div class="bode-toolbar">
+      <span class="bode-range mono" title="Visat frekvensintervall">Visat intervall: @RangeText</span>
+      <div class="bode-zoom-controls">
+        <button type="button" class="btn btn-sm btn-outline-secondary" title="Zooma in" @onclick="ZoomIn">Zooma in</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" title="Zooma ut" @onclick="ZoomOut">Zooma ut</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" title="Återställ vy till hela mätningen" @onclick="ResetView">Återställ</button>
+      </div>
+    </div>
+
+    <div class="bode-scroll">
+    <svg class="bode-plot-svg @(IsDragging ? "dragging" : "")" viewBox="0 0 @CanvasWidth @CanvasHeight" style="width: @(CanvasWidth.ToString(CultureInfo.InvariantCulture)) px" role="img" aria-label="@AriaLabel"
+         @onmousedown="OnMouseDown"
+         @onmousemove="OnMouseMove"
+         @onmouseup="OnMouseUp"
+         @onmouseleave="OnMouseLeave">
+      <defs>
+        <clipPath id="@_ampClipId"><rect x="@PlotLeft" y="@AmpPanelTop" width="@PlotWidth" height="@PanelHeight" /></clipPath>
+        <clipPath id="@_phaseClipId"><rect x="@PlotLeft" y="@PhasePanelTop" width="@PlotWidth" height="@PanelHeight" /></clipPath>
+      </defs>
+
+      <rect class="bode-panel-bg" x="@PlotLeft" y="@AmpPanelTop" width="@PlotWidth" height="@PanelHeight" />
+      <rect class="bode-panel-bg" x="@PlotLeft" y="@PhasePanelTop" width="@PlotWidth" height="@PanelHeight" />
+
+      <g class="bode-grid">
+        @foreach (var f in FrequencyTickValues)
+        {
+          var gx = MapX(f, ViewFMin, ViewFMax, PlotLeft, PlotRight);
+          <line x1="@Attr(gx)" y1="@AmpPanelTop" x2="@Attr(gx)" y2="@PhasePanelBottom" />
+        }
+        @foreach (var db in DbTickValues)
+        {
+          var gy = MapY(db, DbMin, DbMax, AmpPanelTop, AmpPanelBottom);
+          <line x1="@PlotLeft" y1="@Attr(gy)" x2="@PlotRight" y2="@Attr(gy)" />
+        }
+        @foreach (var deg in PhaseTickValues)
+        {
+          var gy = MapY(deg, PhaseMin, PhaseMax, PhasePanelTop, PhasePanelBottom);
+          <line x1="@PlotLeft" y1="@Attr(gy)" x2="@PlotRight" y2="@Attr(gy)" />
+        }
+      </g>
+
+      <g clip-path="url(#@_ampClipId)">
+        <polyline class="bode-trace bode-trace-amplitude" fill="none" points="@AmplitudePointsAttr" />
+      </g>
+      <g clip-path="url(#@_phaseClipId)">
+        <polyline class="bode-trace bode-trace-phase" fill="none" points="@PhasePointsAttr" />
+      </g>
+
+      @* T5 — selected-frequency marker: dashed vertical line with a dot on each trace. *@
+      @if (_selectedPoint is not null)
+      {
+        var sx = MapX(_selectedPoint.Frequency, ViewFMin, ViewFMax, PlotLeft, PlotRight);
+        <g class="bode-selection">
+          <line x1="@Attr(sx)" y1="@AmpPanelTop" x2="@Attr(sx)" y2="@PhasePanelBottom" />
+          <circle cx="@Attr(sx)" cy="@Attr(MapY(ToDb(_selectedPoint.OutputVoltage), DbMin, DbMax, AmpPanelTop, AmpPanelBottom))" r="4.5" />
+          <circle cx="@Attr(sx)" cy="@Attr(MapY(_selectedPoint.Phase, PhaseMin, PhaseMax, PhasePanelTop, PhasePanelBottom))" r="4.5" />
+        </g>
+      }
+
+      @((MarkupString)TextElements)
+    </svg>
+    </div>
+  }
+</div>
+
+@code {
+  [Parameter] public IReadOnlyList<FrequencySweepPointDto> Points { get; set; } = [];
+  [Parameter] public string? Title { get; set; }
+
+  // T5 — click-to-select. The host page supplies the currently selected
+  // frequency (drawn as a marker) and receives clicks as the nearest sweep
+  // point, which it can feed to TimeWaveformPlot.
+  [Parameter] public EventCallback<FrequencySweepPointDto> OnFrequencySelected { get; set; }
+  [Parameter] public double? SelectedFrequency { get; set; }
+
+  // Full data extent in Hz — the reset target (T4).
+  double FullFMin, FullFMax;
+
+  // Current view window in Hz, always within [FullFMin..FullFMax].
+  double ViewFMin, ViewFMax;
+
+  // Drag-to-pan state (T4). OffsetX is CSS px relative to the SVG element;
+  // the SVG renders at exactly CanvasWidth px, so px == viewBox units.
+  // A mouse press that moves less than this many px is treated as a click
+  // (T5 select), not as a pan.
+  private const double ClickDragThreshold = 3.0;
+
+  bool IsDragging;
+  bool DragMoved;
+  double DragStartOffsetX;
+  double DragStartViewFMin, DragStartViewFMax;
+  readonly string _ampClipId = "bode-amp-clip-" + Guid.NewGuid().ToString("N");
+  readonly string _phaseClipId = "bode-phase-clip-" + Guid.NewGuid().ToString("N");
+  IReadOnlyList<FrequencySweepPointDto>? _lastPoints;
+
+  // T5 — nearest data point to SelectedFrequency, recomputed in OnParametersSet.
+  FrequencySweepPointDto? _selectedPoint;
+
+  // Rendered view data, recomputed in RefreshView.
+  List<double> FrequencyTickValues = [];
+  List<double> DbTickValues = [];
+  List<double> PhaseTickValues = [];
+  string AmplitudePointsAttr = "";
+  string PhasePointsAttr = "";
+  string TextElements = "";
+  string RangeText = "";
+  string AriaLabel = "Frekvenssvep: amplitud och fas";
+
+  protected override void OnParametersSet()
+  {
+    if (!ReferenceEquals(Points, _lastPoints))
+    {
+      _lastPoints = Points;
+      ResetViewWindow();
+    }
+
+    RefreshView();
+
+    // T5 — the marker is drawn at the data point nearest the host's selected
+    // frequency, so it always sits exactly on a trace.
+    _selectedPoint = SelectedFrequency is null ? null : NearestPoint(SelectedFrequency.Value);
+
+    AriaLabel = string.IsNullOrWhiteSpace(Title) ? "Frekvenssvep: amplitud och fas" : Title;
+  }
+
+  /// <summary>
+  /// Resets the view window to the full data extent. Called when a new point
+  /// list arrives (T4); parent re-renders with the same list keep the zoom.
+  /// </summary>
+  private void ResetViewWindow()
+  {
+    if (Points is null || Points.Count == 0)
+    {
+      return;
+    }
+
+    // The polyline connects points in list order, so sort by frequency to be
+    // independent of the data source's ordering.
+    var ordered = Points.OrderBy(p => p.Frequency).ToList();
+    FullFMin = ViewFMin = ordered.Min(p => p.Frequency);
+    FullFMax = ViewFMax = ordered.Max(p => p.Frequency);
+  }
+
+  /// <summary>
+  /// Recomputes everything rendered from the current view window: visible
+  /// points (clipped in C#), y-ranges, ticks and point lists.
+  /// </summary>
+  private void RefreshView()
+  {
+    FrequencyTickValues = [];
+    DbTickValues = [];
+    PhaseTickValues = [];
+    AmplitudePointsAttr = "";
+    PhasePointsAttr = "";
+    TextElements = "";
+    RangeText = "";
+
+    if (Points is null || Points.Count == 0)
+    {
+      return;
+    }
+
+    var ordered = _lastPoints!.OrderBy(p => p.Frequency).ToList();
+
+    // Clip to the view window in C# before rendering (T4).
+    var visible = ordered.Where(p => p.Frequency >= ViewFMin && p.Frequency <= ViewFMax).ToList();
+    if (visible.Count == 0)
+    {
+      // Window sits between two data points; fall back to the bracketing pair
+      // so the axes stay meaningful.
+      visible = [];
+      var below = ordered.Where(p => p.Frequency < ViewFMin).LastOrDefault();
+      if (below is not null)
+      {
+        visible.Add(below);
+      }
+
+      var above = ordered.Where(p => p.Frequency > ViewFMax).FirstOrDefault();
+      if (above is not null)
+      {
+        visible.Add(above);
+      }
+    }
+
+    // Keep the two nearest out-of-window neighbours so the trace reaches the
+    // panel edges; the per-panel clipPaths trim the overflow.
+    var drawn = new List<FrequencySweepPointDto>();
+    int firstIdx = ordered.IndexOf(visible[0]);
+    int lastIdx = ordered.IndexOf(visible[^1]);
+    if (firstIdx > 0)
+    {
+      drawn.Add(ordered[firstIdx - 1]);
+    }
+
+    drawn.AddRange(visible);
+    if (lastIdx < ordered.Count - 1)
+    {
+      drawn.Add(ordered[lastIdx + 1]);
+    }
+
+    // Y-axes re-fit to the visible points when zooming.
+    var dbValues = visible.Select(p => ToDb(p.OutputVoltage)).ToList();
+    DbMin = dbValues.Min();
+    DbMax = dbValues.Max();
+    PadRange(ref DbMin, ref DbMax, fraction: 0.05, minPadding: 1);
+
+    PhaseMin = visible.Min(p => p.Phase);
+    PhaseMax = visible.Max(p => p.Phase);
+    PadRange(ref PhaseMin, ref PhaseMax, fraction: 0.05, minPadding: 5);
+
+    FrequencyTickValues = FrequencyTicks(ViewFMin, ViewFMax);
+    DbTickValues = LinearTicks(DbMin, DbMax);
+
+    // Bode phase axes conventionally use 45-degree grid lines.
+    double phaseStep = PhaseMax - PhaseMin <= 270 ? 45 : 90;
+    PhaseTickValues = LinearTicks(PhaseMin, PhaseMax, fixedStep: phaseStep);
+
+    AmplitudePointsAttr = string.Join(' ', drawn.Select(p =>
+        $"{Attr(MapX(p.Frequency, ViewFMin, ViewFMax, PlotLeft, PlotRight))}," +
+        $"{Attr(MapY(ToDb(p.OutputVoltage), DbMin, DbMax, AmpPanelTop, AmpPanelBottom))}"));
+    PhasePointsAttr = string.Join(' ', drawn.Select(p =>
+        $"{Attr(MapX(p.Frequency, ViewFMin, ViewFMax, PlotLeft, PlotRight))}," +
+        $"{Attr(MapY(p.Phase, PhaseMin, PhaseMax, PhasePanelTop, PhasePanelBottom))}"));
+
+    RangeText = $"{FormatFrequency(ViewFMin)} – {FormatFrequency(ViewFMax)}";
+    TextElements = BuildTextElements();
+  }
+
+  // ---- T4: zoom & pan --------------------------------------------------------
+
+  /// <summary>Halves the view span (zoom in), keeping the window centre.</summary>
+  private void ZoomIn() => ApplyZoom(factor: 0.5);
+
+  /// <summary>Doubles the view span (zoom out), keeping the window centre.</summary>
+  private void ZoomOut() => ApplyZoom(factor: 2.0);
+
+  /// <summary>Restores the full data extent.</summary>
+  private void ResetView()
+  {
+    ViewFMin = FullFMin;
+    ViewFMax = FullFMax;
+    RefreshView();
+  }
+
+  private void ApplyZoom(double factor)
+  {
+    double fullSpanLog = Log10Frequency(FullFMax) - Log10Frequency(FullFMin);
+    double center = (Log10Frequency(ViewFMin) + Log10Frequency(ViewFMax)) / 2;
+
+    // Never allow a window smaller than 1 % of the full span.
+    double minSpanLog = Math.Max(fullSpanLog / 100, 1e-3);
+    double spanLog = Math.Clamp(
+        (Log10Frequency(ViewFMax) - Log10Frequency(ViewFMin)) * factor,
+        minSpanLog, fullSpanLog);
+
+    (double minLog, double maxLog) = ClampWindow(center - spanLog / 2, center + spanLog / 2,
+        Log10Frequency(FullFMin), Log10Frequency(FullFMax));
+    ViewFMin = Math.Pow(10, minLog);
+    ViewFMax = Math.Pow(10, maxLog);
+
+    RefreshView();
+  }
+
+  private void OnMouseDown(MouseEventArgs e)
+  {
+    if (Points is null || Points.Count == 0)
+    {
+      return;
+    }
+
+    IsDragging = true;
+    DragMoved = false;
+    DragStartOffsetX = e.OffsetX;
+    DragStartViewFMin = ViewFMin;
+    DragStartViewFMax = ViewFMax;
+    // Text selection while dragging is prevented by CSS user-select: none.
+  }
+
+  private void OnMouseMove(MouseEventArgs e)
+  {
+    if (!IsDragging)
+    {
+      return;
+    }
+
+    // The SVG renders at exactly CanvasWidth px, so OffsetX (CSS px) is
+    // already in viewBox units — no DOM measurement needed.
+    double dx = e.OffsetX - DragStartOffsetX;
+    if (Math.Abs(dx) > ClickDragThreshold)
+    {
+      DragMoved = true; // this is a pan, not a click (T5)
+    }
+    double startSpanLog = Log10Frequency(DragStartViewFMax) - Log10Frequency(DragStartViewFMin);
+    double shiftLog = -dx / PlotWidth * startSpanLog;
+
+    (double minLog, double maxLog) = ClampWindow(
+        Log10Frequency(DragStartViewFMin) + shiftLog,
+        Log10Frequency(DragStartViewFMax) + shiftLog,
+        Log10Frequency(FullFMin), Log10Frequency(FullFMax));
+    ViewFMin = Math.Pow(10, minLog);
+    ViewFMax = Math.Pow(10, maxLog);
+
+    RefreshView();
+  }
+
+  private void OnMouseUp(MouseEventArgs e)
+  {
+    bool wasClick = IsDragging && !DragMoved;
+    SetDragging(false);
+    if (wasClick)
+    {
+      _ = HandleClickAsync(e);
+    }
+  }
+
+  /// <summary>
+  /// T5 — click-to-select: maps the click's x-position to a frequency and
+  /// invokes OnFrequencySelected with the nearest sweep point. The x is clamped
+  /// to the plot area so clicks in the margins still select an edge point.
+  /// </summary>
+  private async Task HandleClickAsync(MouseEventArgs e)
+  {
+    if (_lastPoints is null || _lastPoints.Count == 0 || !OnFrequencySelected.HasDelegate)
+    {
+      return;
+    }
+
+    double x = Math.Clamp(e.OffsetX, PlotLeft, PlotRight);
+    double f = FrequencyAt(x, ViewFMin, ViewFMax, PlotLeft, PlotRight);
+    var point = NearestPoint(f);
+    if (point is not null)
+    {
+      await OnFrequencySelected.InvokeAsync(point);
+    }
+  }
+
+  /// <summary>
+  /// The sweep point closest to frequencyHz in log10-frequency space — the
+  /// same metric as the x-axis, so "nearest" matches what the eye sees.
+  /// </summary>
+  private FrequencySweepPointDto? NearestPoint(double frequencyHz)
+  {
+    if (_lastPoints is null || _lastPoints.Count == 0)
+    {
+      return null;
+    }
+
+    double targetLog = Log10Frequency(frequencyHz);
+    return _lastPoints.MinBy(p => Math.Abs(Log10Frequency(p.Frequency) - targetLog));
+  }
+
+  /// <summary>Stops panning if the pointer leaves the plot mid-drag.</summary>
+  private void OnMouseLeave() => SetDragging(false);
+
+  private void SetDragging(bool value) => IsDragging = value;
+
+  // ---- Y-range fields, set by RefreshView ------------------------------------
+
+  double DbMin, DbMax, PhaseMin, PhaseMax;
+
+  /// <summary>
+  /// Builds all SVG &lt;text&gt; label elements as a raw HTML string.
+  /// This is necessary because the Razor compiler treats &lt;text&gt; as its
+  /// own implicit directive and forbids attributes on it (RZ1023).
+  /// </summary>
+  private string BuildTextElements()
+  {
+    var sb = new StringBuilder(512);
+
+    // Axis unit labels.
+    sb.Append($"<text class=\"bode-axis-unit\" x=\"{Attr(PlotLeft)}\" y=\"{Attr(AmpPanelTop - 10)}\">Amplitud (dB)</text>");
+    sb.Append($"<text class=\"bode-axis-unit\" x=\"{Attr(PlotRight)}\" y=\"{Attr(PhasePanelTop - 10)}\" text-anchor=\"end\">Fas (grader)</text>");
+
+    // Amplitude tick labels (left axis).
+    foreach (var db in DbTickValues)
+    {
+      var ty = MapY(db, DbMin, DbMax, AmpPanelTop, AmpPanelBottom);
+      sb.Append($"<text class=\"bode-tick-label\" x=\"{Attr(PlotLeft - 8)}\" y=\"{Attr(ty)}\" text-anchor=\"end\" dominant-baseline=\"central\">{FormatNumber(db)}</text>");
+    }
+
+    // Phase tick labels (right axis).
+    foreach (var deg in PhaseTickValues)
+    {
+      var ty = MapY(deg, PhaseMin, PhaseMax, PhasePanelTop, PhasePanelBottom);
+      sb.Append($"<text class=\"bode-tick-label\" x=\"{Attr(PlotRight + 8)}\" y=\"{Attr(ty)}\" text-anchor=\"start\" dominant-baseline=\"central\">{FormatNumber(deg)}</text>");
+    }
+
+    // Frequency tick labels (bottom axis).
+    foreach (var f in FrequencyTickValues)
+    {
+      var tx = MapX(f, ViewFMin, ViewFMax, PlotLeft, PlotRight);
+      sb.Append($"<text class=\"bode-tick-label\" x=\"{Attr(tx)}\" y=\"{Attr(PhasePanelBottom + 20)}\" text-anchor=\"middle\">{FormatFrequency(f)}</text>");
+    }
+
+    // X-axis title.
+    sb.Append($"<text class=\"bode-axis-title\" x=\"{Attr(PlotLeft + PlotWidth / 2)}\" y=\"{Attr(PhasePanelBottom + 44)}\" text-anchor=\"middle\">Frekvens</text>");
+
+    // T5 — frequency label at the selection marker, flipped near the right edge.
+    if (_selectedPoint is not null)
+    {
+      var sx = MapX(_selectedPoint.Frequency, ViewFMin, ViewFMax, PlotLeft, PlotRight);
+      bool nearRightEdge = sx > PlotRight - 70;
+      sb.Append($"<text class=\"bode-selection-label\" x=\"{Attr(sx + (nearRightEdge ? -6 : 6))}\" y=\"{Attr(AmpPanelTop + 14)}\" text-anchor=\"{(nearRightEdge ? "end" : "start")}\">{FormatFrequency(_selectedPoint.Frequency)}</text>");
+    }
+
+    return sb.ToString();
+  }
+
+  /// <summary>
+  /// SVG attribute numbers must use the invariant culture so the decimal
+  /// separator is a dot regardless of server culture.
+  /// </summary>
+  private static string Attr(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

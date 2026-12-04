@@ -1,0 +1,320 @@
+@*
+    Mätresultatlista — list of measurement results (T2).
+    Loads via MeasurementRepository.LoadMeasurementListAsync; filters, rename
+    and delete build on top of it. Role-gated controls are hidden entirely —
+    not just disabled — for users without permission (project guidelines).
+*@
+@page "/matningar"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@inject AuthenticationStateProvider AuthProvider
+@inject UserManager<User> UserManager
+@inject MeasurementRepository Repository
+
+<PageTitle>FreqSweeper – Mätresultatlista</PageTitle>
+
+<div class="measurements-page">
+  <div class="measurements-header">
+    <h1>Mätresultatlista</h1>
+    <p class="measurements-subtitle">Lista över mätresultat</p>
+  </div>
+
+  @if (!Loaded)
+  {
+    <p class="text-muted">Laddar…</p>
+  }
+  else if (LoadError is not null)
+  {
+    <p class="measurements-error">@LoadError</p>
+  }
+  else
+  {
+    <div class="measurements-filters">
+      <label class="filter-group">
+        <span class="filter-label">Instrument</span>
+        <select class="form-select" @bind="SelectedInstrument">
+          <option value="">Alla</option>
+          @foreach (var instrument in InstrumentOptions)
+          {
+            <option value="@instrument">@instrument</option>
+          }
+        </select>
+      </label>
+
+      <label class="filter-group">
+        <span class="filter-label">Tidsperiod</span>
+        <select class="form-select" @bind="SelectedPeriod">
+          <option value="all">Alltid</option>
+          <option value="today">Idag</option>
+          <option value="7d">Senaste 7 dagarna</option>
+          <option value="30d">Senaste 30 dagarna</option>
+        </select>
+      </label>
+
+      <label class="filter-group">
+        <span class="filter-label">Mätyp</span>
+        <select class="form-select" @bind="SelectedKind">
+          <option value="">Alla typer</option>
+          <option value="@MeasurementKind.FrequencySweep">Frekvenssvep</option>
+        </select>
+      </label>
+
+      @* User filter is admin-only: hidden entirely, not disabled. *@
+      @if (IsAdmin)
+      {
+        <label class="filter-group">
+          <span class="filter-label">Användare</span>
+          <select class="form-select" @bind="SelectedUser">
+            <option value="">Alla</option>
+            @foreach (var user in UserOptions)
+            {
+              <option value="@user">@user</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+
+    @if (FilteredItems.Count() == 0)
+    {
+      <div class="card measurements-empty-card">
+        <p class="measurements-empty">
+          @(AllItems.Count == 0 ? "Inga mätresultat." : "Inga mätresultat matchar filtren.")
+        </p>
+      </div>
+    }
+    else
+    {
+      <div class="card measurements-table-card">
+        <table class="table table-hover align-middle mb-0 measurements-table">
+          <thead>
+            <tr>
+              <th>Namn</th>
+              <th>Instrument</th>
+              <th>Användare</th>
+              <th>Startad</th>
+              <th>Varaktighet</th>
+              <th>Status</th>
+              <th class="text-end">Åtgärder</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var item in FilteredItems)
+            {
+              <tr class="@RowClass(item)">
+                <td><a href="matningar/@item.Id">@item.MeasurementName</a></td>
+                <td>@item.InstrumentName</td>
+                <td>@(item.UserName ?? "—")</td>
+                <td class="mono">@FormatStartedAt(item.StartedAt)</td>
+                <td class="mono">@FormatDuration(item.Duration)</td>
+                <td>
+                  <span class="badge @StatusBadgeClass(item.Status)">@StatusText(item.Status)</span>
+                  @if (item.Status == MeasurementStatus.Running)
+                  {
+                    <div class="progress measurements-progress" role="progressbar" aria-valuenow="@item.ProgressPercentage"
+                         aria-valuemin="0" aria-valuemax="100" aria-label="Mätningens framsteg">
+                      <div class="progress-bar" style="width: @item.ProgressPercentage%"></div>
+                    </div>
+                  }
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-2 measurements-actions">
+                    @if (CanManage(item))
+                    {
+                      <button type="button" class="btn btn-outline-secondary btn-sm"
+                              @onclick="() => StartRename(item)">
+                        Redigera
+                      </button>
+                      <button type="button" class="btn btn-outline-danger btn-sm"
+                              @onclick="() => DeleteItem(item)">
+                        Radera
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</div>
+
+@if (RenamingItem is not null)
+{
+  <div class="fs-backdrop measurements-rename-backdrop" @onclick="CancelRename">
+    <div class="card measurements-rename-card" @onclick:stopPropagation="true">
+      <h2>Byt namn på mätresultat</h2>
+      <input type="text" class="form-control" placeholder="Namn" @bind="RenameText" />
+      <div class="measurements-rename-actions">
+        <button type="button" class="btn btn-outline-secondary" @onclick="CancelRename">Avbryt</button>
+        <button type="button" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(RenameText)"
+                @onclick="SaveRename">
+          Spara
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@code {
+  private static readonly CultureInfo SvSe = new("sv-SE");
+
+  bool Loaded;
+  bool IsAdmin;
+  string? LoadError;
+  Guid? CurrentUserId;
+  string? CurrentUserName;
+
+  List<MeasurementListItemDto> AllItems = [];
+  MeasurementListItemDto? RenamingItem;
+  string RenameText = "";
+
+  string SelectedInstrument = "";
+  string SelectedPeriod = "all";
+  string SelectedKind = "";
+  string SelectedUser = "";
+
+  /// <summary>Distinct instrument names from the loaded rows.</summary>
+  IEnumerable<string> InstrumentOptions =>
+      AllItems.Select(i => i.InstrumentName)
+          .Distinct()
+          .OrderBy(n => n, StringComparer.Ordinal);
+
+  /// <summary>Distinct user names from the loaded rows (admin-only filter).</summary>
+  IEnumerable<string> UserOptions =>
+      AllItems.Where(i => !string.IsNullOrWhiteSpace(i.UserName))
+          .Select(i => i.UserName!)
+          .Distinct()
+          .OrderBy(n => n, StringComparer.Ordinal);
+
+  /// <summary>Newest first, with the active filters applied in memory.</summary>
+  IEnumerable<MeasurementListItemDto> FilteredItems =>
+      AllItems
+          .OrderByDescending(i => i.StartedAt)
+          .Where(i => SelectedInstrument.Length == 0 || i.InstrumentName == SelectedInstrument)
+          .Where(i => MatchesPeriod(i))
+          .Where(i => SelectedKind.Length == 0 || i.Kind.ToString() == SelectedKind)
+          .Where(i => !IsAdmin || SelectedUser.Length == 0 || i.UserName == SelectedUser);
+
+  protected override async Task OnInitializedAsync()
+  {
+    var authState = await AuthProvider.GetAuthenticationStateAsync();
+    IsAdmin = authState.User.FindFirst("IsAdmin")?.Value == "true" || authState.User.IsInRole("Admin");
+
+    // The user ID lives in the NameIdentifier claim; Identity.Name holds
+    // the username. GetUserAsync below uses the same claim.
+    var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (Guid.TryParse(userId, out var parsedUserId))
+    {
+      CurrentUserId = parsedUserId;
+      CurrentUserName = (await UserManager.GetUserAsync(authState.User))?.UserName;
+      try
+      {
+        AllItems = await Repository.LoadMeasurementListAsync(parsedUserId);
+      }
+      catch (Exception)
+      {
+        LoadError = "Kunde inte läsa mätresultat.";
+      }
+    }
+    else
+    {
+      LoadError = "Ingen inloggad användare.";
+    }
+
+    Loaded = true;
+  }
+
+  private bool CanManage(MeasurementListItemDto item) =>
+      IsAdmin || (CurrentUserName is not null && item.UserName == CurrentUserName);
+
+  private static string RowClass(MeasurementListItemDto item) =>
+      item.Status == MeasurementStatus.Running ? "ongoing" : string.Empty;
+
+  private static string StatusBadgeClass(MeasurementStatus status) => status switch
+  {
+    MeasurementStatus.Running => "busy",
+    MeasurementStatus.Completed => "online",
+    MeasurementStatus.Cancelled => "offline",
+    _ => "failed"
+  };
+
+  private static string StatusText(MeasurementStatus status) => status switch
+  {
+    MeasurementStatus.Running => "Pågår",
+    MeasurementStatus.Completed => "Slutförd",
+    MeasurementStatus.Cancelled => "Avbruten",
+    _ => "Misslyckad"
+  };
+
+  private bool MatchesPeriod(MeasurementListItemDto item) => SelectedPeriod switch
+  {
+    "today" => item.StartedAt.Date == DateTime.UtcNow.Date,
+    "7d" => item.StartedAt >= DateTime.UtcNow.AddDays(-7),
+    "30d" => item.StartedAt >= DateTime.UtcNow.AddDays(-30),
+    _ => true
+  };
+
+  private static string FormatStartedAt(DateTime utc) =>
+      utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", SvSe);
+
+  private static string FormatDuration(TimeSpan duration) =>
+      duration.TotalHours >= 1
+          ? $"{(int)duration.TotalHours} h {duration.Minutes} min"
+          : $"{duration.Minutes} min";
+
+  private void StartRename(MeasurementListItemDto item)
+  {
+    RenamingItem = item;
+    RenameText = item.MeasurementName;
+  }
+
+  private void CancelRename() => RenamingItem = null;
+
+  private async Task SaveRename()
+  {
+    if (RenamingItem is null || CurrentUserId is null)
+    {
+      return;
+    }
+
+    var newName = RenameText.Trim();
+    if (newName.Length == 0)
+    {
+      return;
+    }
+
+    if (await Repository.RenameAsync(RenamingItem.Id, newName, CurrentUserId.Value, IsAdmin))
+    {
+      var index = AllItems.IndexOf(RenamingItem);
+      if (index >= 0)
+      {
+        AllItems[index] = RenamingItem with { MeasurementName = newName };
+      }
+    }
+
+    RenamingItem = null;
+  }
+
+  private async Task DeleteItem(MeasurementListItemDto item)
+  {
+    if (CurrentUserId is null)
+    {
+      return;
+    }
+
+    // TODO: abort the live session via SessionManager when deleting an
+    // ongoing run. With mock data all runs are completed, so the simple
+    // delete path is sufficient for now.
+    if (await Repository.DeleteAsync(item.Id, CurrentUserId.Value, IsAdmin))
+    {
+      AllItems.Remove(item);
+    }
+  }
+}

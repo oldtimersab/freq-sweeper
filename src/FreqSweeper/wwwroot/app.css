@@ -31,6 +31,7 @@
     /* Chart canvas (Mätresultat detail view) */
     --fs-chart-bg: #0E1626;
     --fs-chart-grid: var(--fs-border);
+    --fs-chart-series-1: var(--fs-accent);
     --fs-chart-series-2: var(--fs-accent-hover);
 
     /* Modal backdrop */
