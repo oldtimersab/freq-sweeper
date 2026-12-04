@@ -175,8 +175,8 @@
     - *Classify activity using sensor data*
 ][
   #grid(rows: (1fr, auto), align: horizon + center,
-    image("../../local_architecture.svg"),
-    image("../../local_architecture.svg"),
+    image("../shared/images/local_architecture.svg"),
+    image("../shared/images/local_architecture.svg"),
   )
 ]
 == Activity distribution
@@ -201,7 +201,7 @@
 
 #slide(composer: (1fr,))[
   #figure(
-    image("../../local_architecture.svg"),
+    image("../shared/images/local_architecture.svg"),
     caption: [
       Duration each subject performed each activity
     ]
@@ -360,7 +360,7 @@
   )
 ][
   #figure(
-    image("../../local_architecture.svg"),
+    image("../shared/images/local_architecture.svg"),
     caption: [
       Confusion matrix of winner.
     ]
