@@ -1,23 +1,30 @@
 namespace FreqSweeper.Models.Enums;
 
 /// <summary>
-/// Display status of an instrument in the Instrument view.
+/// Defines the real-time status of an instrument.
 /// </summary>
 public enum InstrumentStatus
 {
     /// <summary>
-    /// Reachable and no active session ("Tillgänglig · ingen aktiv session").
+    /// The server is unable to communicate with the instrument using the
+    /// provided credentials of the instrument.
+    /// </summary>
+    Offline,
+
+    /// <summary>
+    /// The server is able to communicate with the instrument using the
+    /// provided credentials of the instrument.
     /// </summary>
     Online,
 
     /// <summary>
-    /// An automated session (e.g. frequency sweep) is running on this
-    /// instrument; the card shows the progress string and bar.
+    /// The instrument is currently in use by some user performing a
+    /// measurement.
     /// </summary>
-    Busy,
+    InUse,
 
     /// <summary>
-    /// Not reachable; the card shows when it was last online.
+    /// The instrument has recently failed a measurement.
     /// </summary>
-    Offline
+    Failed
 }

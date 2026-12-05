@@ -1,0 +1,254 @@
+﻿@rendermode InteractiveServer
+
+@implements IAsyncDisposable
+
+@inject InstrumentService InstrumentService
+@inject ILogger<InstrumentCards> Logger
+
+@using FreqSweeper.Application
+@using FreqSweeper.Models.Dtos
+@using FreqSweeper.Models.Enums
+
+@if (_errorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@_errorMessage</div>
+}
+
+@if (_isLoading)
+{
+    <p>Loading instruments...</p>
+}
+else if (_instrumentStates.Count == 0 && _errorMessage is null)
+{
+    <p>No instruments are currently available.</p>
+}
+else if (_instrumentStates.Count > 0)
+{
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+        @foreach (var state in _instrumentStates.Values.OrderBy(
+            state => state.Instrument.Name
+        ))
+        {
+            var instrument = state.Instrument;
+
+            <div class="col" @key="instrument.Id">
+                <article class="card instrument-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h2 class="card-title h5">@instrument.Name</h2>
+                                <p class="card-subtitle text-muted">
+                                    Instrument Type: @instrument.InstrumentType
+                                </p>
+                            </div>
+                            <span class="badge @GetStatusClass(state.Status)">
+                                @state.Status
+                            </span>
+                        </div>
+
+                        <dl class="row mt-3 mb-0">
+                            @if (instrument.UseTcp)
+                            {
+                                <dt class="col-sm-5">Hostname</dt>
+                                <dd class="col-sm-7">@instrument.Hostname</dd>
+                            }
+                            else
+                            {
+                                <dt class="col-sm-5">USB</dt>
+                            }
+                        </dl>
+
+                        <hr />
+
+                        @if (state.OngoingMeasurement is { } measurement)
+                        {
+                            <h3 class="h6">@(measurement.Kind == MeasurementKind.FrequencySweep ? "Frequency sweep" : measurement.Kind) performed by @measurement.UserName</h3>
+                            <dl class="row mb-2">
+                                <dt class="col-sm-5">Progress</dt>
+                                <dd class="col-sm-7">
+                                    <div
+                                        class="progress position-relative"
+                                        role="progressbar"
+                                        aria-label="Measurement progress"
+                                        aria-valuenow="@measurement.ProgressPercentage"
+                                        aria-valuemin="0"
+                                        aria-valuemax="100">
+                                        <div
+                                            class="progress-bar"
+                                            style="@GetProgressStyle(measurement.ProgressPercentage)">
+                                        </div>
+                                        <span class="position-absolute top-50 start-50 translate-middle">
+                                            @measurement.ProgressPercentage%
+                                        </span>
+                                    </div>
+                                </dd>
+                            </dl>
+                        }
+                        else
+                        {
+                            
+                        }
+                    </div>
+                </article>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    readonly Dictionary<Guid, InstrumentState> _instrumentStates = [];
+    InstrumentStateSubscription? _subscription;
+    CancellationTokenSource? _updatesCancellation;
+    Task? _updatesTask;
+    long _lastSequenceNumber;
+    string? _errorMessage;
+    bool _isLoading = true;
+
+    int elias = 0;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _subscription = await InstrumentService
+            .SubscribeToInstrumentStateAsync();
+
+        foreach (var state in _subscription.InitialSnapshot.Instruments)
+        {
+            _instrumentStates.Add(state.Instrument.Id, state);
+        }
+
+        _lastSequenceNumber = _subscription.InitialSnapshot.SequenceNumber;
+        _isLoading = false;
+        _updatesCancellation = new CancellationTokenSource();
+        _updatesTask = ConsumeUpdatesAsync(
+            _subscription,
+            _updatesCancellation.Token
+        );
+        elias++;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _updatesCancellation?.Cancel();
+
+        try
+        {
+            if (_updatesTask is not null)
+            {
+                await _updatesTask;
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (_subscription is not null)
+                {
+                    await _subscription.DisposeAsync();
+                }
+            }
+            finally
+            {
+                _updatesCancellation?.Dispose();
+            }
+        }
+    }
+
+    async Task ConsumeUpdatesAsync(
+        InstrumentStateSubscription subscription,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await foreach (
+                var update in subscription.Updates.WithCancellation(
+                    cancellationToken
+                )
+            )
+            {
+                var sequenceGap = false;
+                await InvokeAsync(() =>
+                {
+                    if (update.SequenceNumber <= _lastSequenceNumber)
+                    {
+                        return;
+                    }
+
+                    if (update.SequenceNumber != _lastSequenceNumber + 1)
+                    {
+                        _errorMessage =
+                            "Instrument updates are out of sync. Reload this page to refresh the state.";
+                        sequenceGap = true;
+                        StateHasChanged();
+                        return;
+                    }
+
+                    _lastSequenceNumber = update.SequenceNumber;
+                    switch (update)
+                    {
+                        case InstrumentUpserted upserted:
+                            _instrumentStates[upserted.State.Instrument.Id] =
+                                upserted.State;
+                            break;
+                        case InstrumentDeleted deleted:
+                            _instrumentStates.Remove(deleted.InstrumentId);
+                            break;
+                    }
+
+                    StateHasChanged();
+                });
+
+                if (sequenceGap)
+                {
+                    break;
+                }
+            }
+
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                await InvokeAsync(() =>
+                {
+                    _errorMessage ??=
+                        "The instrument update stream has ended. Reload this page to reconnect.";
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Instrument state update stream failed.");
+            await InvokeAsync(() =>
+            {
+                _errorMessage =
+                    "Instrument updates could not be received. Reload this page to reconnect.";
+                StateHasChanged();
+            });
+        }
+    }
+
+    static string GetStatusClass(InstrumentStatus status)
+    {
+        return status switch
+        {
+            InstrumentStatus.Online => "bg-success",
+            InstrumentStatus.InUse => "bg-primary",
+            InstrumentStatus.Offline => "bg-secondary",
+            InstrumentStatus.Failed => "bg-danger",
+            _ => "bg-secondary"
+        };
+    }
+
+    static string GetProgressStyle(int progressPercentage)
+    {
+        return $"width: {Math.Clamp(progressPercentage, 0, 100)}%";
+    }
+}

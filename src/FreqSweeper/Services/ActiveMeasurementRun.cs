@@ -112,11 +112,11 @@ internal sealed class ActiveMeasurementRun : IDisposable
         await executionTask.WaitAsync(cancellationToken);
     }
 
-    public MeasurementListItemDto ToListItem(DateTime nowUtc)
+    public MeasurementListItem ToListItem(DateTime nowUtc)
     {
         lock (_gate)
         {
-            return new MeasurementListItemDto
+            return new MeasurementListItem
             {
                 Id = Id,
                 MeasurementName = MeasurementName,

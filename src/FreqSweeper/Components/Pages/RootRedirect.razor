@@ -1,0 +1,15 @@
+@* DISABLED during merge of origin/elias: this redirected "/" to /instruments,
+   but savu's nav (NavMenu.razor) uses href="" for the Instrument view, so the
+   root route must belong to the Instrument page itself. Re-enable only if the
+   nav is switched to /instruments links. *@
+
+@* @page "/" *@
+
+@inject NavigationManager NavigationManager
+
+@code {
+    protected override void OnInitialized()
+    {
+        // NavigationManager.NavigateTo("/instruments", forceLoad: true);
+    }
+}

@@ -121,3 +121,7 @@
 .ic-btn-delete {
     border-color: rgba(248, 113, 113, 0.7);
 }
+/* Failed status: error-colored message under the badge */
+.ic-status-failed {
+    color: var(--fs-status-error);
+}

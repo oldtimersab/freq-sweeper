@@ -5,9 +5,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FreqSweeper.Data.Repositories;
 
+// Merge resolution: keeps the full savu implementation (rename/delete +
+// IDisposable for the factory-created DbContext) but adopts Elias' renamed
+// DTO (MeasurementListItem, formerly MeasurementListItemDto) so his
+// MeasurementList component and this repository agree on one type.
 public class MeasurementRepository(ApplicationDbContext db) : IDisposable
 {
-    public async Task<List<MeasurementListItemDto>> LoadMeasurementListAsync(
+    public async Task<List<MeasurementListItem>> LoadMeasurementListAsync(
         Guid userId, CancellationToken ct = default)
     {
         var isAdmin = await db.Users.AnyAsync(
@@ -22,7 +26,7 @@ public class MeasurementRepository(ApplicationDbContext db) : IDisposable
         }
 
         return await query
-            .Select(m => new MeasurementListItemDto
+            .Select(m => new MeasurementListItem
             {
                 Id = m.Id,
                 MeasurementName = m.Name,

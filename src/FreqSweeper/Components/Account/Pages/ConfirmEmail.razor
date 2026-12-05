@@ -1,11 +1,14 @@
 ﻿@page "/Account/ConfirmEmail"
 
+@attribute [AllowAnonymous]
+
 @using System.Text
 @using Microsoft.AspNetCore.Identity
 @using Microsoft.AspNetCore.WebUtilities
 @using FreqSweeper.Data
 
 @inject UserManager<User> UserManager
+@inject SignInManager<User> SignInManager
 @inject IdentityRedirectManager RedirectManager
 
 <PageTitle>Confirm email</PageTitle>
@@ -43,7 +46,14 @@
         {
             var code = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(Code));
             var result = await UserManager.ConfirmEmailAsync(user, code);
-            statusMessage = result.Succeeded ? "Thank you for confirming your email." : "Error confirming your email.";
+            if (result.Succeeded)
+            {
+                await SignInManager.SignInAsync(user, isPersistent: false);
+                RedirectManager.RedirectTo("/instruments");
+                return;
+            }
+
+            statusMessage = "Error confirming your email.";
         }
     }
 }

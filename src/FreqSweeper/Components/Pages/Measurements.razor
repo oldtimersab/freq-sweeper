@@ -171,8 +171,8 @@
   Guid? CurrentUserId;
   string? CurrentUserName;
 
-  List<MeasurementListItemDto> AllItems = [];
-  MeasurementListItemDto? RenamingItem;
+  List<MeasurementListItem> AllItems = [];
+  MeasurementListItem? RenamingItem;
   string RenameText = "";
 
   string SelectedInstrument = "";
@@ -194,7 +194,7 @@
           .OrderBy(n => n, StringComparer.Ordinal);
 
   /// <summary>Newest first, with the active filters applied in memory.</summary>
-  IEnumerable<MeasurementListItemDto> FilteredItems =>
+  IEnumerable<MeasurementListItem> FilteredItems =>
       AllItems
           .OrderByDescending(i => i.StartedAt)
           .Where(i => SelectedInstrument.Length == 0 || i.InstrumentName == SelectedInstrument)
@@ -231,10 +231,10 @@
     Loaded = true;
   }
 
-  private bool CanManage(MeasurementListItemDto item) =>
+  private bool CanManage(MeasurementListItem item) =>
       IsAdmin || (CurrentUserName is not null && item.UserName == CurrentUserName);
 
-  private static string RowClass(MeasurementListItemDto item) =>
+  private static string RowClass(MeasurementListItem item) =>
       item.Status == MeasurementStatus.Running ? "ongoing" : string.Empty;
 
   private static string StatusBadgeClass(MeasurementStatus status) => status switch
@@ -253,7 +253,7 @@
     _ => "Misslyckad"
   };
 
-  private bool MatchesPeriod(MeasurementListItemDto item) => SelectedPeriod switch
+  private bool MatchesPeriod(MeasurementListItem item) => SelectedPeriod switch
   {
     "today" => item.StartedAt.Date == DateTime.UtcNow.Date,
     "7d" => item.StartedAt >= DateTime.UtcNow.AddDays(-7),
@@ -269,7 +269,7 @@
           ? $"{(int)duration.TotalHours} h {duration.Minutes} min"
           : $"{duration.Minutes} min";
 
-  private void StartRename(MeasurementListItemDto item)
+  private void StartRename(MeasurementListItem item)
   {
     RenamingItem = item;
     RenameText = item.MeasurementName;
@@ -302,7 +302,7 @@
     RenamingItem = null;
   }
 
-  private async Task DeleteItem(MeasurementListItemDto item)
+  private async Task DeleteItem(MeasurementListItem item)
   {
     if (CurrentUserId is null)
     {

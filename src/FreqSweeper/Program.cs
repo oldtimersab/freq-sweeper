@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using FreqSweeper.Components;
 using FreqSweeper.Components.Account;
+using FreqSweeper.Application;
 using FreqSweeper.Data;
 using FreqSweeper.Data.Repositories;
 using FreqSweeper.Data.Seeding;
@@ -16,6 +18,11 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<InstrumentService>();
+builder.Services.AddScoped<CircuitContext>();
+builder.Services.AddScoped<CircuitHandler>(services =>
+    services.GetRequiredService<CircuitContext>());
+builder.Services.AddScoped<AccessController>();
 builder.Services.AddScoped<IdentityRedirectManager>();
 builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
 
@@ -31,7 +38,7 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 builder.Services.AddSingleton<SessionFactory>();
-builder.Services.AddSingleton<SessionManager>();
+builder.Services.AddSingleton<IInstrumentManager, MockInstrumentManager>();
 
 // Repositories create their own DbContext from the factory (ApplicationDbContext
 // is registered via AddDbContextFactory, not as a scoped service) and dispose
@@ -48,18 +55,29 @@ builder.Services.AddIdentityCore<User>(options =>
     .AddSignInManager()
     .AddDefaultTokenProviders();
 
+builder.Services.AddScoped<IUserClaimsPrincipalFactory<User>, DisplayNameClaimsPrincipalFactory>();
 builder.Services.AddSingleton<IEmailSender<User>, IdentityNoOpEmailSender>();
 
 var app = builder.Build();
 
+// Apply any pending migrations first so the schema is up to date.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var dbContextFactory = scope.ServiceProvider
+        .GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
+    await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+    await dbContext.Database.MigrateAsync();
+}
+
 // Seed mock measurement data so the measurement pages can be developed
 // without a physical RTB22. Development only; never runs in Production.
+// Runs after migrations so the schema already includes the latest changes.
 if (builder.Environment.IsDevelopment())
 {
     try
     {
-        using var scope = app.Services.CreateScope();
-        await MockMeasurementSeeder.SeedAsync(scope.ServiceProvider);
+        using var seedScope = app.Services.CreateScope();
+        await MockMeasurementSeeder.SeedAsync(seedScope.ServiceProvider);
     }
     catch (Exception ex)
     {

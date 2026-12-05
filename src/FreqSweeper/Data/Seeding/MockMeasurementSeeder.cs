@@ -142,6 +142,7 @@ public static class MockMeasurementSeeder
     var candidate = new User
     {
       UserName = AdminUserName,
+      DisplayName = "Admin",
       Email = "admin@localhost",
       EmailConfirmed = true,
       IsAdmin = true

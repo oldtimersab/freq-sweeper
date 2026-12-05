@@ -62,8 +62,12 @@
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => StateHasChanged();
 
+    // Merge note: prefers the DisplayName claim issued by Elias'
+    // DisplayNameClaimsPrincipalFactory, falling back to the raw identity name.
     private static string DisplayName(AuthenticationState auth) =>
-        auth.User.Identity?.Name ?? "Okänd användare";
+        auth.User.FindFirst("DisplayName")?.Value
+        ?? auth.User.Identity?.Name
+        ?? "Okänd användare";
 
     /// <summary>
     /// Appends " · Admin" when the signed-in user carries an admin claim.

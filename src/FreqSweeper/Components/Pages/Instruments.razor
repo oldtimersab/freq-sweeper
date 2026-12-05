@@ -2,7 +2,10 @@
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize]
 @rendermode InteractiveServer
+@implements IAsyncDisposable
 @inject AuthenticationStateProvider AuthProvider
+@inject InstrumentService InstrumentService
+@inject ILogger<Instruments> Logger
 
 <PageTitle>FreqSweeper – Instrument</PageTitle>
 
@@ -19,67 +22,240 @@
     }
   </div>
 
-  <div class="instrument-grid">
-    @foreach (var card in Cards)
-    {
-      <InstrumentCard Model="card" />
-    }
-  </div>
+  @if (_errorMessage is not null)
+  {
+    <div class="alert alert-danger" role="alert">@_errorMessage</div>
+  }
+
+  @if (_isLoading)
+  {
+    <p class="instruments-subtitle">Laddar instrument…</p>
+  }
+  else if (Cards.Count == 0)
+  {
+    <p class="instruments-subtitle">Inga instrument är konfigurerade ännu.</p>
+  }
+  else
+  {
+    <div class="instrument-grid">
+      @foreach (var card in Cards)
+      {
+        <InstrumentCard Model="card" @key="card.Id" />
+      }
+    </div>
+  }
 </div>
 
 @code {
   bool IsAdmin;
   List<InstrumentCardDto> Cards = [];
 
+  // Names of the signed-in user (claim + identity), used to decide whether the
+  // current user owns an ongoing session (the "Avbryt" button).
+  HashSet<string> _currentUserNameCandidates = [];
+
+  readonly Dictionary<Guid, InstrumentState> _instrumentStates = [];
+  readonly Dictionary<Guid, DateTime> _lastOnlineLocal = [];
+
+  InstrumentStateSubscription? _subscription;
+  CancellationTokenSource? _updatesCancellation;
+  Task? _updatesTask;
+  long _lastSequenceNumber;
+  string? _errorMessage;
+  bool _isLoading = true;
+
   protected override async Task OnInitializedAsync()
   {
     var authState = await AuthProvider.GetAuthenticationStateAsync();
     IsAdmin = authState.User.FindFirst("IsAdmin")?.Value == "true" || authState.User.IsInRole("Admin");
 
-    // TODO: load real data — instruments from the database joined with
-    // SessionManager active runs, plus a liveness check for online/offline.
-    // Also add timer-based polling of progress while any card is busy.
-    Cards = BuildSampleCards(IsAdmin, authState.User.Identity?.Name);
+    var identityName = authState.User.Identity?.Name;
+    var displayName = authState.User.FindFirst("DisplayName")?.Value;
+    foreach (var name in new[] { identityName, displayName })
+    {
+      if (!string.IsNullOrWhiteSpace(name))
+      {
+        _currentUserNameCandidates.Add(name);
+      }
+    }
   }
 
-  /// <summary>
-  /// Sample data mirroring the three cards in docs/freqsweeper-instruments.svg.
-  /// </summary>
-  private static List<InstrumentCardDto> BuildSampleCards(bool isAdmin, string? currentUserName) =>
-  [
-      new()
+  // The subscription needs the active circuit (AccessController + CircuitContext),
+  // so it can only be opened once the component is rendered interactively.
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender)
+    {
+      return;
+    }
+
+    try
+    {
+      _subscription = await InstrumentService.SubscribeToInstrumentStateAsync();
+
+      foreach (var state in _subscription.InitialSnapshot.Instruments)
+      {
+        ApplyState(state);
+      }
+
+      _lastSequenceNumber = _subscription.InitialSnapshot.SequenceNumber;
+      _isLoading = false;
+      _updatesCancellation = new CancellationTokenSource();
+      _updatesTask = ConsumeUpdatesAsync(_subscription, _updatesCancellation.Token);
+      StateHasChanged();
+    }
+    catch (Exception exception)
+    {
+      Logger.LogError(exception, "Could not subscribe to instrument state.");
+      _isLoading = false;
+      _errorMessage = "Kunde inte ansluta till instrumenten. Ladda om sidan för att försöka igen.";
+      StateHasChanged();
+    }
+  }
+
+  void ApplyState(InstrumentState state)
+  {
+    _instrumentStates[state.Instrument.Id] = state;
+    if (state.Status == InstrumentStatus.Online)
+    {
+      _lastOnlineLocal[state.Instrument.Id] = DateTime.Now;
+    }
+    RebuildCards();
+  }
+
+  void RebuildCards()
+  {
+    Cards = _instrumentStates.Values
+      .OrderBy(state => state.Instrument.Name)
+      .Select(ToCard)
+      .ToList();
+  }
+
+  InstrumentCardDto ToCard(InstrumentState state)
+  {
+    var instrument = state.Instrument;
+    var ongoing = state.OngoingMeasurement;
+    var ownedByCurrentUser = ongoing is not null
+        && _currentUserNameCandidates.Contains(ongoing.UserName);
+
+    return new InstrumentCardDto
+    {
+      Id = instrument.Id,
+      Title = instrument.Name,
+      ConnectionLine = instrument.UseTcp
+        ? $"Ethernet · {instrument.Hostname}:{instrument.Port}"
+        : "USB",
+      IdentifierLine = null,
+      Status = state.Status,
+      ActiveSessionUserName = ongoing?.UserName,
+      ActiveOperationLabel = ongoing is { Kind: MeasurementKind.FrequencySweep }
+        ? "frequency sweep"
+        : ongoing?.Kind.ToString(),
+      ProgressPercentage = ongoing?.ProgressPercentage ?? 0,
+      LastOnlineAtLocal = _lastOnlineLocal.GetValueOrDefault(instrument.Id),
+      CanStartSession = state.Status == InstrumentStatus.Online,
+      CanAbortSession = IsAdmin || ownedByCurrentUser,
+      CanManage = IsAdmin
+    };
+  }
+
+  async Task ConsumeUpdatesAsync(
+    InstrumentStateSubscription subscription,
+    CancellationToken cancellationToken
+  )
+  {
+    try
+    {
+      await foreach (var update in subscription.Updates.WithCancellation(cancellationToken))
+      {
+        var sequenceGap = false;
+        await InvokeAsync(() =>
         {
-            Id = Guid.NewGuid(),
-            Title = "RTB22 · #1",
-            ConnectionLine = "Ethernet · 192.168.1.42:5025",
-            IdentifierLine = "MAC A4:B1:C2:D3:E4:F5",
-            Status = InstrumentStatus.Online,
-            CanStartSession = true,
-            CanManage = isAdmin
-        },
-        new()
+          if (update.SequenceNumber <= _lastSequenceNumber)
+          {
+            return;
+          }
+
+          if (update.SequenceNumber != _lastSequenceNumber + 1)
+          {
+            _errorMessage =
+              "Instrumentuppdateringar är ur synk. Ladda om sidan för att hämta status igen.";
+            sequenceGap = true;
+            StateHasChanged();
+            return;
+          }
+
+          _lastSequenceNumber = update.SequenceNumber;
+          switch (update)
+          {
+            case InstrumentUpserted upserted:
+              ApplyState(upserted.State);
+              break;
+            case InstrumentDeleted deleted:
+              _instrumentStates.Remove(deleted.InstrumentId);
+              _lastOnlineLocal.Remove(deleted.InstrumentId);
+              RebuildCards();
+              break;
+          }
+
+          StateHasChanged();
+        });
+
+        if (sequenceGap)
         {
-            Id = Guid.NewGuid(),
-            Title = "RTB22 · #2",
-            ConnectionLine = "USB · port 3",
-            IdentifierLine = "SN RTB22-2024-0091",
-            Status = InstrumentStatus.Busy,
-            ActiveSessionUserName = "user.name",
-            ActiveOperationLabel = "frequency sweep",
-            ProgressPercentage = 74,
-            CanAbortSession = isAdmin || currentUserName == "user.name",
-            CanManage = isAdmin
-        },
-        new()
-        {
-            Id = Guid.NewGuid(),
-            Title = "RTB22 · #3",
-            ConnectionLine = "Ethernet · 192.168.1.57:5025",
-            IdentifierLine = "MAC A4:B1:C2:D3:E4:F9",
-            Status = InstrumentStatus.Offline,
-            LastOnlineAtLocal = new DateTime(2026, 11, 28, 12, 4, 0),
-            CanStartSession = false,
-            CanManage = isAdmin
+          break;
         }
-  ];
+      }
+
+      if (!cancellationToken.IsCancellationRequested)
+      {
+        await InvokeAsync(() =>
+        {
+          _errorMessage ??=
+            "Anslutningen till instrumenten avbröts. Ladda om sidan för att ansluta igen.";
+          StateHasChanged();
+        });
+      }
+    }
+    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+    {
+    }
+    catch (Exception exception)
+    {
+      Logger.LogError(exception, "Instrument state update stream failed.");
+      await InvokeAsync(() =>
+      {
+        _errorMessage =
+          "Kunde inte ta emot instrumentuppdateringar. Ladda om sidan för att ansluta igen.";
+        StateHasChanged();
+      });
+    }
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    _updatesCancellation?.Cancel();
+
+    try
+    {
+      if (_updatesTask is not null)
+      {
+        await _updatesTask;
+      }
+    }
+    finally
+    {
+      try
+      {
+        if (_subscription is not null)
+        {
+          await _subscription.DisposeAsync();
+        }
+      }
+      finally
+      {
+        _updatesCancellation?.Dispose();
+      }
+    }
+  }
 }

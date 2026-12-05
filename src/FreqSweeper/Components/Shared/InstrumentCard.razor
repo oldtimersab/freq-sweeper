@@ -25,7 +25,7 @@
       <p class="ic-status">Tillgänglig · ingen aktiv session</p>
       break;
 
-    case InstrumentStatus.Busy:
+    case InstrumentStatus.InUse:
       <p class="ic-status ic-status-busy">@BusyMessage</p>
       <div class="ic-progress-head">
         <span class="ic-progress-label">@Model.ProgressPercentage %</span>
@@ -39,13 +39,17 @@
     case InstrumentStatus.Offline:
       <p class="ic-mono ic-status-offline">Senast online @FormatLastOnline(Model.LastOnlineAtLocal)</p>
       break;
+
+    case InstrumentStatus.Failed:
+      <p class="ic-status ic-status-failed">Fel · instrumentet svarar inte</p>
+      break;
   }
 
   <hr class="ic-divider" />
 
   <div class="ic-actions">
     <div class="ic-action-row">
-      @if (Model.Status == InstrumentStatus.Busy)
+      @if (Model.Status == InstrumentStatus.InUse)
       {
         if (Model.CanAbortSession)
         {
@@ -73,7 +77,7 @@
     </div>
 
     <div class="ic-action-row">
-      @if (Model.Status != InstrumentStatus.Busy)
+      @if (Model.Status != InstrumentStatus.InUse)
       {
         <button type="button" class="btn btn-outline-secondary ic-btn"
                 @onclick="() => ViewMeasurements.InvokeAsync(Model)">
@@ -114,14 +118,16 @@
   private string BadgeClass => Model.Status switch
   {
     InstrumentStatus.Online => "online",
-    InstrumentStatus.Busy => "busy",
+    InstrumentStatus.InUse => "busy",
+    // Failed reuses the amber "offline" badge until a dedicated style exists.
     _ => "offline"
   };
 
   private string StatusLabel => Model.Status switch
   {
     InstrumentStatus.Online => "Online",
-    InstrumentStatus.Busy => "Upptagen",
+    InstrumentStatus.InUse => "Upptagen",
+    InstrumentStatus.Failed => "Fel",
     _ => "Offline"
   };
 
