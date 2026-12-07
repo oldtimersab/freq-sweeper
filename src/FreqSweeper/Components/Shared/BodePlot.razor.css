@@ -63,6 +63,9 @@
 .bode-grid line {
     stroke: var(--fs-chart-grid);
     stroke-width: 1;
+    /* Decoration only: never an event target, so the mouse event target
+       (and thus the OffsetX origin) stays stable during pan/selector drags. */
+    pointer-events: none;
 }
 
 .bode-trace {
@@ -70,6 +73,9 @@
     stroke-width: 2;
     stroke-linejoin: round;
     stroke-linecap: round;
+    /* Decoration only — see .bode-grid line. On the drop-off the steep trace
+       runs right under the grab point, so it must not become the event target. */
+    pointer-events: none;
 }
 
 .bode-trace-amplitude {
@@ -93,22 +99,43 @@
     stroke-width: 1.5;
 }
 
-.bode-selection-label {
-    fill: var(--fs-status-offline);
-    font-family: var(--fs-font-mono);
-    font-size: 13px;
+/* NOTE: the <text> label styles (tick labels, axis titles, the selection
+   frequency label) live in wwwroot/app.css, not here: they are emitted via
+   MarkupString, which never receives the scoped-CSS attribute, so rules in
+   .razor.css would silently not match (and the numbers would render black). */
+
+/* T5 — the selection marker is grabbable via the proximity test in
+   OnMouseDown (SelectorGrabTolerance px), not via hovering its pixels:
+   pointer-events: none keeps the marker and its dots from ever becoming the
+   mouse event target. MouseEvent.OffsetX is relative to the target, and SVG
+   children give browsers latitude over its origin — a target that flips
+   mid-drag (the marker chases the cursor and slides under it; on the drop-off
+   the dots sit on the steep trace at cursor height and the frequency label
+   flips beside the grab point) corrupted the x→frequency mapping and made
+   the selector feel stuck. With pointer-events: none every press/move is
+   aimed at the panel background rects, whose origin is stable. */
+.bode-selection {
+    pointer-events: none;
 }
 
-.bode-tick-label {
-    fill: var(--fs-text-muted);
-    font-family: var(--fs-font-mono);
-    font-size: 13px;
+.bode-plot-svg.selector-dragging {
+    cursor: ew-resize;
 }
 
-.bode-axis-unit,
-.bode-axis-title {
-    fill: var(--fs-text-muted);
-    font-size: 14px;
+/* Full-size transparent hit layer, rendered as the LAST child of the SVG so
+   it is the topmost hit-testable element. Every mouse event then targets this
+   rect — which sits at (0, 0) and spans the whole viewBox — so the OffsetX
+   origin is the SVG viewport under every browser's interpretation of
+   offsetX for SVG children. Without it the tick-label <text> elements (and
+   any other unpinned child) could become the target near the axes, and a
+   target whose offsetX origin differs from the viewport's corrupts the
+   grab test and the click→frequency mapping. */
+.bode-hit-layer {
+    fill: transparent;
+    /* "transparent" still counts as painted, but be explicit: this rect must
+       receive events over its entire area, including where it overlaps the
+       panel backgrounds. */
+    pointer-events: all;
 }
 
 .bode-plot-empty {

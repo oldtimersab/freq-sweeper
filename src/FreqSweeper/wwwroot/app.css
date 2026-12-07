@@ -322,3 +322,38 @@ tr.ongoing {
 :root {
     --fs-radius-pill: 999px;
 }
+
+/* ============================================================
+   SVG chart labels (BodePlot / TimeWaveformPlot)
+   Global on purpose: the <text> elements are emitted via
+   MarkupString (RZ1023 workaround), and Blazor scoped CSS only
+   matches elements carrying the component's scope attribute —
+   raw injected markup does not. Without these rules the SVG
+   default fill (black) makes the numbers unreadable on the dark
+   theme. Keep chart-text styling here, not in .razor.css.
+   ============================================================ */
+
+.bode-tick-label,
+.waveform-tick-label {
+    fill: var(--fs-text-muted);
+    font-family: var(--fs-font-mono);
+    font-size: 13px;
+}
+
+.bode-axis-unit,
+.bode-axis-title,
+.waveform-axis-unit,
+.waveform-axis-title {
+    fill: var(--fs-text-muted);
+    font-size: 14px;
+}
+
+.bode-selection-label {
+    fill: var(--fs-status-offline);
+    font-family: var(--fs-font-mono);
+    font-size: 13px;
+    /* Never an event target — see BodePlot.razor.css (.bode-selection).
+       On the drop-off the label flips to the left of the marker, right onto
+       the area being dragged through. */
+    pointer-events: none;
+}

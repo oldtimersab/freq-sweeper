@@ -34,6 +34,21 @@
       marker with dots on both traces at the matching data point, plus a small
       frequency label. The marker re-evaluates on every render, so it stays in
       place while zooming/panning.
+    - The marker is also grabbable: a mouse press within SelectorGrabTolerance
+      px of the marker's x-position starts a selector drag instead of a pan.
+      Dragging maps the x-position to a frequency and snaps to the nearest
+      sweep point (same log10 metric as click-to-select), invoking
+      OnFrequencySelected so the host page follows along. The marker itself is
+      updated locally first for immediate feedback. The drag position is
+      derived from ClientX deltas anchored at the press, and a full-size
+      transparent hit-layer rect is the SVG's last child, so every mouse event
+      targets it and the OffsetX origin is always the SVG viewport — decorations
+      (marker, grid, traces, labels) can never flip the target mid-drag, which
+      used to freeze the selector on the steep drop-off. While a selector drag
+      is active the local marker position is authoritative: the host's
+      SelectedFrequency echo trails by a circuit round-trip and must not be
+      written back over the dragged marker. The frequency label is rendered at
+      render time for the same reason (it used to lag one selection behind).
 
     NOTE: SVG <text> elements are built as a MarkupString because the Razor
     compiler reserves <text> for its own implicit text directive (RZ1023).
@@ -65,7 +80,7 @@
     </div>
 
     <div class="bode-scroll">
-    <svg class="bode-plot-svg @(IsDragging ? "dragging" : "")" viewBox="0 0 @CanvasWidth @CanvasHeight" style="width: @(CanvasWidth.ToString(CultureInfo.InvariantCulture)) px" role="img" aria-label="@AriaLabel"
+    <svg class="bode-plot-svg @(IsDragging ? (DraggingSelector ? "selector-dragging" : "dragging") : "")" viewBox="0 0 @CanvasWidth @CanvasHeight" style="width: @(CanvasWidth.ToString(CultureInfo.InvariantCulture)) px" role="img" aria-label="@AriaLabel"
          @onmousedown="OnMouseDown"
          @onmousemove="OnMouseMove"
          @onmouseup="OnMouseUp"
@@ -115,6 +130,21 @@
       }
 
       @((MarkupString)TextElements)
+
+      @* T5 — selection label rendered at render time (not baked into
+         TextElements, which RefreshView builds from a possibly older
+         _selectedPoint — that made the number lag one selection behind
+         the marker line and dots). *@
+      @((MarkupString)SelectionLabel)
+
+      @* Full-size transparent hit layer, deliberately the LAST child so it
+         is the topmost hit-testable element: every mouse event targets this
+         rect (x=0, y=0, covering the whole viewBox), which makes the
+         OffsetX origin unambiguous for every browser — the tick-label text
+         elements below it are otherwise hit-testable and their OffsetX
+         origin is browser-defined, corrupting the grab test and click
+         mapping near the axes. *@
+      <rect class="bode-hit-layer" x="0" y="0" width="@CanvasWidth" height="@CanvasHeight" />
     </svg>
     </div>
   }
@@ -145,7 +175,22 @@
   bool IsDragging;
   bool DragMoved;
   double DragStartOffsetX;
+  double DragStartClientX;
   double DragStartViewFMin, DragStartViewFMax;
+
+  // Selector drag (T5): a press within SelectorGrabTolerance px of the
+  // selected-frequency marker drags the selection horizontally instead of
+  // panning the view.
+  //
+  // Deliberately generous: MouseEvent.OffsetX is target-relative, and for
+  // SVG children browsers disagree slightly about the origin — empirically
+  // a press right on the marker reads shifted ~10–20 px, so the old ±10 px
+  // window made the line itself ungrabbable (only presses left of it
+  // landed inside the zone). A press that grabs the selector but never
+  // moves falls through to click-select in OnMouseUp, so nothing near the
+  // marker is ever swallowed and the wide zone has no downside.
+  private const double SelectorGrabTolerance = 28.0;
+  bool DraggingSelector;
   readonly string _ampClipId = "bode-amp-clip-" + Guid.NewGuid().ToString("N");
   readonly string _phaseClipId = "bode-phase-clip-" + Guid.NewGuid().ToString("N");
   IReadOnlyList<FrequencySweepPointDto>? _lastPoints;
@@ -171,11 +216,19 @@
       ResetViewWindow();
     }
 
-    RefreshView();
-
     // T5 — the marker is drawn at the data point nearest the host's selected
     // frequency, so it always sits exactly on a trace.
-    _selectedPoint = SelectedFrequency is null ? null : NearestPoint(SelectedFrequency.Value);
+    //
+    // While a selector drag is active the local _selectedPoint is
+    // authoritative: the host's SelectedFrequency echo trails the drag by a
+    // circuit round-trip, and overwriting the marker with that stale value
+    // here would yank it backwards mid-drag.
+    if (!DraggingSelector)
+    {
+      _selectedPoint = SelectedFrequency is null ? null : NearestPoint(SelectedFrequency.Value);
+    }
+
+    RefreshView();
 
     AriaLabel = string.IsNullOrWhiteSpace(Title) ? "Frekvenssvep: amplitud och fas" : Title;
   }
@@ -327,9 +380,16 @@
 
     IsDragging = true;
     DragMoved = false;
+    _selectorDragSuspended = false;
     DragStartOffsetX = e.OffsetX;
+    DragStartClientX = e.ClientX;
     DragStartViewFMin = ViewFMin;
     DragStartViewFMax = ViewFMax;
+
+    // T5 — selector drag: a press near the selected-frequency marker grabs
+    // the selector; anywhere else starts a pan.
+    DraggingSelector = _selectedPoint is not null
+        && Math.Abs(e.OffsetX - MapX(_selectedPoint.Frequency, ViewFMin, ViewFMax, PlotLeft, PlotRight)) <= SelectorGrabTolerance;
     // Text selection while dragging is prevented by CSS user-select: none.
   }
 
@@ -340,8 +400,55 @@
       return;
     }
 
-    // The SVG renders at exactly CanvasWidth px, so OffsetX (CSS px) is
-    // already in viewBox units — no DOM measurement needed.
+    // Re-entry after a selector drag was suspended because the pointer left
+    // the SVG: if the left button is still held, resume the drag (re-anchored
+    // so the marker continues from here instead of jumping); otherwise the
+    // button was released outside the plot, so drop the drag — the marker
+    // must not follow a bare hover.
+    if (_selectorDragSuspended)
+    {
+      if ((e.Buttons & 1) == 0)
+      {
+        SetDragging(false);
+        return;
+      }
+
+      _selectorDragSuspended = false;
+      DragStartOffsetX = e.OffsetX;
+      DragStartClientX = e.ClientX;
+    }
+
+    if (DraggingSelector)
+    {
+      // T5 — selector drag: map x to a frequency and snap to the nearest
+      // sweep point (same metric as click-to-select). Update the marker
+      // locally for immediate feedback; the host confirms via the parameter.
+      //
+      // Position comes from ClientX deltas anchored at the press, NOT raw
+      // OffsetX: MouseEvent.OffsetX is relative to the event target, and for
+      // SVG children browsers disagree about the origin (child bounding box
+      // vs. SVG viewport). The marker chases the cursor during the drag, so
+      // any hit-testable child under the pointer could flip the target and
+      // corrupt the mapping mid-drag — that is what froze the selector on the
+      // drop-off slope. ClientX is always viewport-relative, and the
+      // decorations are pointer-events: none (see BodePlot.razor.css), so the
+      // math stays stable. DragStartOffsetX anchors the delta to the plot's
+      // viewBox coordinates (the SVG renders at exactly CanvasWidth px, so
+      // px == viewBox units — no DOM measurement needed).
+      double x = Math.Clamp(DragStartOffsetX + (e.ClientX - DragStartClientX), PlotLeft, PlotRight);
+      var point = NearestPoint(FrequencyAt(x, ViewFMin, ViewFMax, PlotLeft, PlotRight));
+      if (point is not null && !ReferenceEquals(point, _selectedPoint))
+      {
+        _selectedPoint = point;
+        if (OnFrequencySelected.HasDelegate)
+        {
+          _ = OnFrequencySelected.InvokeAsync(point);
+        }
+      }
+
+      return;
+    }
+
     double dx = e.OffsetX - DragStartOffsetX;
     if (Math.Abs(dx) > ClickDragThreshold)
     {
@@ -362,6 +469,9 @@
 
   private void OnMouseUp(MouseEventArgs e)
   {
+    // A grab that never moved is a click-select of the nearest point — with
+    // the generous SelectorGrabTolerance this keeps presses near the marker
+    // useful instead of swallowing them.
     bool wasClick = IsDragging && !DragMoved;
     SetDragging(false);
     if (wasClick)
@@ -406,10 +516,42 @@
     return _lastPoints.MinBy(p => Math.Abs(Log10Frequency(p.Frequency) - targetLog));
   }
 
-  /// <summary>Stops panning if the pointer leaves the plot mid-drag.</summary>
-  private void OnMouseLeave() => SetDragging(false);
+  /// <summary>
+  /// True while a selector drag is paused because the pointer left the SVG.
+  /// On re-entry the drag resumes if the left button is still held (the
+  /// roll-off region sits flush against the plot's right edge, so this
+  /// happens often there); otherwise it is dropped. Also cleared on the next
+  /// press.
+  /// </summary>
+  private bool _selectorDragSuspended;
 
-  private void SetDragging(bool value) => IsDragging = value;
+  /// <summary>
+  /// The roll-off region sits flush against the plot's right edge (and the
+  /// waveform plot directly below), so a selector drag easily carries the
+  /// pointer outside the SVG mid-drag. The drag is suspended while the
+  /// pointer is outside and resumed on re-entry if the left button is still
+  /// held (see OnMouseMove). Pan drags still end on leave, as before.
+  /// </summary>
+  private void OnMouseLeave()
+  {
+    if (DraggingSelector)
+    {
+      _selectorDragSuspended = true;
+      return;
+    }
+
+    SetDragging(false);
+  }
+
+  private void SetDragging(bool value)
+  {
+    IsDragging = value;
+    if (!value)
+    {
+      DraggingSelector = false;
+      _selectorDragSuspended = false;
+    }
+  }
 
   // ---- Y-range fields, set by RefreshView ------------------------------------
 
@@ -452,15 +594,29 @@
     // X-axis title.
     sb.Append($"<text class=\"bode-axis-title\" x=\"{Attr(PlotLeft + PlotWidth / 2)}\" y=\"{Attr(PhasePanelBottom + 44)}\" text-anchor=\"middle\">Frekvens</text>");
 
-    // T5 — frequency label at the selection marker, flipped near the right edge.
-    if (_selectedPoint is not null)
+    return sb.ToString();
+  }
+
+  /// <summary>
+  /// T5 — frequency label at the selection marker, flipped near the right
+  /// edge. Built as a property (evaluated at render time) rather than baked
+  /// into TextElements: RefreshView can run before _selectedPoint is updated
+  /// (parameter echo during drags), which used to leave the label showing
+  /// the previous selection's number at the previous position.
+  /// </summary>
+  private string SelectionLabel
+  {
+    get
     {
+      if (_selectedPoint is null)
+      {
+        return "";
+      }
+
       var sx = MapX(_selectedPoint.Frequency, ViewFMin, ViewFMax, PlotLeft, PlotRight);
       bool nearRightEdge = sx > PlotRight - 70;
-      sb.Append($"<text class=\"bode-selection-label\" x=\"{Attr(sx + (nearRightEdge ? -6 : 6))}\" y=\"{Attr(AmpPanelTop + 14)}\" text-anchor=\"{(nearRightEdge ? "end" : "start")}\">{FormatFrequency(_selectedPoint.Frequency)}</text>");
+      return $"<text class=\"bode-selection-label\" x=\"{Attr(sx + (nearRightEdge ? -6 : 6))}\" y=\"{Attr(AmpPanelTop + 14)}\" text-anchor=\"{(nearRightEdge ? "end" : "start")}\">{FormatFrequency(_selectedPoint.Frequency)}</text>";
     }
-
-    return sb.ToString();
   }
 
   /// <summary>

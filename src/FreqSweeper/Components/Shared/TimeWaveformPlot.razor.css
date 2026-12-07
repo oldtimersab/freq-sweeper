@@ -45,17 +45,10 @@
     stroke-linecap: round;
 }
 
-.waveform-tick-label {
-    fill: var(--fs-text-muted);
-    font-family: var(--fs-font-mono);
-    font-size: 13px;
-}
-
-.waveform-axis-unit,
-.waveform-axis-title {
-    fill: var(--fs-text-muted);
-    font-size: 14px;
-}
+/* NOTE: the <text> label styles (tick labels, axis titles) live in
+   wwwroot/app.css, not here: they are emitted via MarkupString, which never
+   receives the scoped-CSS attribute, so rules in .razor.css would silently
+   not match (and the numbers would render black). */
 
 .waveform-plot-empty {
     color: var(--fs-text-muted);
