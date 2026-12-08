@@ -2,12 +2,15 @@
 
 @implements IAsyncDisposable
 
-@inject InstrumentService InstrumentService
+@inject CircuitManager CircuitManager
+@inject IInstrumentManager InstrumentManager
+
 @inject ILogger<InstrumentCards> Logger
 
 @using FreqSweeper.Application
 @using FreqSweeper.Models.Dtos
 @using FreqSweeper.Models.Enums
+@using FreqSweeper.Services
 
 @if (_errorMessage is not null)
 {
@@ -113,8 +116,9 @@ else if (_instrumentStates.Count > 0)
             return;
         }
 
-        _subscription = await InstrumentService
-            .SubscribeToInstrumentStateAsync();
+        _subscription = await CircuitManager
+            .UseAuthenticatedCircuitAsync(circuit =>
+                InstrumentManager.SubscribeToInstrumentStateAsync(circuit));
 
         foreach (var state in _subscription.InitialSnapshot.Instruments)
         {
@@ -222,6 +226,7 @@ else if (_instrumentStates.Count > 0)
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            Logger.LogInformation("Instrument state stream ended due to cancellation.");
         }
         catch (Exception exception)
         {

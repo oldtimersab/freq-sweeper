@@ -105,6 +105,7 @@ public sealed class MockInstrumentManager(
             new UnboundedChannelOptions { SingleReader = true, SingleWriter = false }
         );
 
+        int subscriberCount;
         InstrumentStateSnapshot snapshot;
         lock (_gate)
         {
@@ -115,6 +116,7 @@ public sealed class MockInstrumentManager(
                 subscriptionId,
                 new InstrumentStateSubscriber(connection, channel)
             );
+            subscriberCount = _instrumentStateSubscribers.Count;
             snapshot = new InstrumentStateSnapshot
             {
                 SequenceNumber = _instrumentStateSequenceNumber,
@@ -125,10 +127,11 @@ public sealed class MockInstrumentManager(
         }
 
         logger.LogInformation(
-            "Instrument state subscription {SubscriptionId} opened for user {UserId} on circuit {CircuitId}.",
+            "Instrument state subscription {SubscriptionId} opened for user {UserId} on circuit {CircuitId}.\nNew subscriber count: {SubscriberCount}",
             subscriptionId,
             connection.User.Id,
-            connection.CircuitId
+            connection.CircuitId,
+            subscriberCount
         );
 
         return Task.FromResult(
@@ -494,10 +497,11 @@ public sealed class MockInstrumentManager(
             {
                 subscriber.Channel.Writer.TryComplete();
                 logger.LogInformation(
-                    "Instrument state subscription {SubscriptionId} for user {UserId} on circuit {CircuitId} closed.",
+                    "Instrument state subscription {SubscriptionId} for user {UserId} on circuit {CircuitId} closed.\nNew subscriber count: {SubscriberCount}",
                     subscriptionId,
                     subscriber.Connection.User.Id,
-                    subscriber.Connection.CircuitId
+                    subscriber.Connection.CircuitId,
+                    _instrumentStateSubscribers.Count
                 );
             }
         }

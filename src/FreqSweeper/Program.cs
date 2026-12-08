@@ -16,7 +16,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddCascadingAuthenticationState();
-builder.Services.AddScoped<InstrumentService>();
+builder.Services.AddScoped<CircuitManager>();
 builder.Services.AddScoped<CircuitContext>();
 builder.Services.AddScoped<CircuitHandler>(services =>
     services.GetRequiredService<CircuitContext>());
