@@ -9,6 +9,11 @@
     - BodePlot (T3/T4 zoom + pan, T5 click-to-select) on top; TimeWaveformPlot
       (T5) for the selected frequency below it; data table of all sweep points
       with the selected row highlighted.
+    - T7 — parameter table (cutoff frequency, passband gain, passband ripple)
+      with one checkbox per parameter; checking a parameter overlays it on the
+      Bode plot (vertical line at fc, horizontal line at the passband gain,
+      shaded ripple band). The passband gain is not stored on the DTO, so it
+      is derived from the measured points below the cutoff.
     - Rename + delete per guidelines. Delete returns to the list page.
       TODO: abort the live session via SessionManager when deleting an ongoing
       run — with mock data all runs are completed, so the simple path is used.
@@ -83,11 +88,59 @@
       }
     </div>
 
+    <div class="card detail-section detail-params-card">
+      <h2 class="detail-section-title">Parametrar</h2>
+      <table class="table align-middle mb-0 detail-params-table">
+        <thead>
+          <tr>
+            <th>Parameter</th>
+            <th>Värde</th>
+            <th class="detail-params-visa">Visa i graf</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Brytfrekvens</td>
+            <td class="mono">@BodePlotGeometry.FormatFrequency(_sweep.CutoffFrequency)</td>
+            <td class="detail-params-visa">
+              <input class="form-check-input" type="checkbox" @bind="_showCutoff"
+                     aria-label="Visa brytfrekvens som overlay i frekvensgrafen" />
+            </td>
+          </tr>
+          <tr>
+            <td>Passbandsförstärkning</td>
+            <td class="mono">@(PassbandGainDb is null ? "—" : BodePlotGeometry.FormatNumber(PassbandGainDb.Value) + " dB")</td>
+            <td class="detail-params-visa">
+              <input class="form-check-input" type="checkbox" @bind="_showGain"
+                     aria-label="Visa passbandsförstärkningen som overlay i frekvensgrafen" />
+            </td>
+          </tr>
+          <tr>
+            <td>Passbandsrippel</td>
+            <td class="mono">@BodePlotGeometry.FormatNumber(_sweep.Ripple) dB</td>
+            <td class="detail-params-visa">
+              <input class="form-check-input" type="checkbox" @bind="_showRipple"
+                     aria-label="Visa passbandsrippel som overlay i frekvensgrafen" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="text-muted detail-params-hint mb-0">
+        Kryssa i en parameter för att visa den som overlay i frekvensgrafen ovan.
+      </p>
+    </div>
+
     <div class="card detail-section">
       <BodePlot Points="_sweep.Points"
                 Title="Frekvenssvar (amplitud och fas)"
                 OnFrequencySelected="OnPointSelected"
-                SelectedFrequency="_selected?.Frequency" />
+                SelectedFrequency="_selected?.Frequency"
+                ShowCutoffFrequency="_showCutoff"
+                CutoffFrequencyHz="_sweep.CutoffFrequency"
+                ShowPassbandGain="_showGain"
+                PassbandGainDb="PassbandGainDb"
+                ShowRippleBand="_showRipple"
+                RippleDb="_sweep.Ripple" />
     </div>
 
     <div class="card detail-section">
@@ -159,6 +212,39 @@
   // T5 — the sweep point selected by clicking the Bode plot. Drives the
   // waveform plot below and the highlighted table row.
   FrequencySweepPointDto? _selected;
+
+  // T7 — checkbox flags for the BodePlot parameter overlays.
+  bool _showCutoff;
+  bool _showGain;
+  bool _showRipple;
+
+  /// <summary>
+  /// T7 — passband gain in dB: the midpoint between the largest and smallest
+  /// gain (dB) among the measured points below the cutoff frequency — the
+  /// same passband the ripple value describes. The DTO stores fc and ripple
+  /// but not the gain, so it is derived here. Falls back to all points when
+  /// nothing was measured below fc.
+  /// </summary>
+  private double? PassbandGainDb
+  {
+    get
+    {
+      if (_sweep is null || _sweep.Points.Count == 0)
+      {
+        return null;
+      }
+
+      var passband = _sweep.Points.Where(p => p.Frequency < _sweep.CutoffFrequency).ToList();
+      if (passband.Count == 0)
+      {
+        passband = _sweep.Points.ToList();
+      }
+
+      double maxDb = passband.Max(p => BodePlotGeometry.ToDb(p.OutputVoltage));
+      double minDb = passband.Min(p => BodePlotGeometry.ToDb(p.OutputVoltage));
+      return (maxDb + minDb) / 2;
+    }
+  }
 
   bool Renaming;
   string RenameText = "";

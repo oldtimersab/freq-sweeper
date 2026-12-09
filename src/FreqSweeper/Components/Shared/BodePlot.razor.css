@@ -143,3 +143,25 @@
     text-align: center;
     padding: 2.5rem 0;
 }
+/* T7 — parameter overlays. The shapes are regular component markup, so this
+   scoped file applies (unlike the MarkupString overlay labels, which are
+   styled in wwwroot/app.css). pointer-events: none keeps the T5 hit-layer
+   logic intact — overlays must never become hit-test targets. */
+.bode-overlay-cutoff {
+    stroke: var(--fs-status-error, #f87171);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+    pointer-events: none;
+}
+
+.bode-overlay-gain {
+    stroke: var(--fs-status-online, #34d399);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+    pointer-events: none;
+}
+
+.bode-overlay-ripple {
+    fill: color-mix(in srgb, var(--fs-status-online, #34d399) 14%, transparent);
+    pointer-events: none;
+}

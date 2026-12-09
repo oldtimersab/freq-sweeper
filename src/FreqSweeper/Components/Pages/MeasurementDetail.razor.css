@@ -112,3 +112,17 @@
     gap: 0.5rem;
     margin-top: 1.25rem;
 }
+/* T7 — parameter table with overlay checkboxes */
+.detail-params-table {
+    margin-bottom: 0.5rem;
+}
+
+.detail-params-visa {
+    width: 1%;
+    white-space: nowrap;
+    text-align: center;
+}
+
+.detail-params-hint {
+    font-size: 0.85rem;
+}

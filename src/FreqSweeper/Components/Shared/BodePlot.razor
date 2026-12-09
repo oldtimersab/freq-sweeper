@@ -50,6 +50,15 @@
       written back over the dragged marker. The frequency label is rendered at
       render time for the same reason (it used to lag one selection behind).
 
+    T7 — parameter overlays:
+    - Optional overlays driven by the host page (the checkbox table on the
+      measurement detail page): a vertical line at the cutoff frequency,
+      a horizontal line at the passband gain and a shaded ripple band centred
+      on the gain in the amplitude panel. All overlay geometry is computed
+      from the current view window and y-ranges at render time, so the
+      overlays stay glued to the traces while zooming/panning (T4). Overlays
+      whose value lies outside the visible window/range are not drawn.
+
     NOTE: SVG <text> elements are built as a MarkupString because the Razor
     compiler reserves <text> for its own implicit text directive (RZ1023).
 *@
@@ -111,12 +120,42 @@
         }
       </g>
 
+      @* T7 — ripple band: shaded region around the passband gain, behind the
+         traces and clipped to the amplitude panel. Coordinates come from the
+         current y-range, so the band stays glued to the dB scale while
+         zooming/panning. *@
+      @if (ShowRippleBand && RippleDb is not null && RippleDb > 0 && PassbandGainDb is not null)
+      {
+        var bandTopY = MapY(PassbandGainDb.Value + RippleDb.Value / 2, DbMin, DbMax, AmpPanelTop, AmpPanelBottom);
+        var bandBottomY = MapY(PassbandGainDb.Value - RippleDb.Value / 2, DbMin, DbMax, AmpPanelTop, AmpPanelBottom);
+        <g clip-path="url(#@_ampClipId)">
+          <rect class="bode-overlay-ripple" x="@PlotLeft" y="@Attr(Math.Min(bandTopY, bandBottomY))" width="@PlotWidth" height="@Attr(Math.Abs(bandBottomY - bandTopY))" />
+        </g>
+      }
+
       <g clip-path="url(#@_ampClipId)">
         <polyline class="bode-trace bode-trace-amplitude" fill="none" points="@AmplitudePointsAttr" />
       </g>
       <g clip-path="url(#@_phaseClipId)">
         <polyline class="bode-trace bode-trace-phase" fill="none" points="@PhasePointsAttr" />
       </g>
+
+      @* T7 — passband-gain line (horizontal, amplitude panel) and cutoff-line
+         (vertical, both panels), drawn over the traces. Both are recomputed
+         at render time so they follow the traces through zoom/pan; values
+         outside the visible range/window are not drawn. *@
+      @if (ShowPassbandGain && PassbandGainDb is not null
+           && PassbandGainDb >= DbMin && PassbandGainDb <= DbMax)
+      {
+        var gainY = MapY(PassbandGainDb.Value, DbMin, DbMax, AmpPanelTop, AmpPanelBottom);
+        <line class="bode-overlay-gain" x1="@PlotLeft" y1="@Attr(gainY)" x2="@PlotRight" y2="@Attr(gainY)" />
+      }
+      @if (ShowCutoffFrequency && CutoffFrequencyHz is not null
+           && CutoffFrequencyHz >= ViewFMin && CutoffFrequencyHz <= ViewFMax)
+      {
+        var cutoffX = MapX(CutoffFrequencyHz.Value, ViewFMin, ViewFMax, PlotLeft, PlotRight);
+        <line class="bode-overlay-cutoff" x1="@Attr(cutoffX)" y1="@AmpPanelTop" x2="@Attr(cutoffX)" y2="@PhasePanelBottom" />
+      }
 
       @* T5 — selected-frequency marker: dashed vertical line with a dot on each trace. *@
       @if (_selectedPoint is not null)
@@ -130,6 +169,10 @@
       }
 
       @((MarkupString)TextElements)
+
+      @* T7 — overlay labels (MarkupString; styles live in wwwroot/app.css
+         because injected markup never receives the scoped-CSS attribute). *@
+      @((MarkupString)OverlayLabels)
 
       @* T5 — selection label rendered at render time (not baked into
          TextElements, which RefreshView builds from a possibly older
@@ -159,6 +202,24 @@
   // point, which it can feed to TimeWaveformPlot.
   [Parameter] public EventCallback<FrequencySweepPointDto> OnFrequencySelected { get; set; }
   [Parameter] public double? SelectedFrequency { get; set; }
+
+  // T7 — pedagogical parameter overlays, toggled by the checkbox table on the
+  // measurement detail page. Each overlay pairs a flag with its value and is
+  // only drawn when the flag is set and the value is present (and, for the
+  // cutoff, inside the visible frequency window). All geometry is recomputed
+  // at render time from the current view window and y-ranges, so the overlays
+  // stay correct while zooming/panning (T4).
+  /// <summary>Vertical dashed line at the cutoff frequency (Hz).</summary>
+  [Parameter] public bool ShowCutoffFrequency { get; set; }
+  [Parameter] public double? CutoffFrequencyHz { get; set; }
+
+  /// <summary>Horizontal dashed line at the passband gain (dB).</summary>
+  [Parameter] public bool ShowPassbandGain { get; set; }
+  [Parameter] public double? PassbandGainDb { get; set; }
+
+  /// <summary>Shaded band of the passband ripple (total width in dB).</summary>
+  [Parameter] public bool ShowRippleBand { get; set; }
+  [Parameter] public double? RippleDb { get; set; }
 
   // Full data extent in Hz — the reset target (T4).
   double FullFMin, FullFMax;
@@ -616,6 +677,49 @@
       var sx = MapX(_selectedPoint.Frequency, ViewFMin, ViewFMax, PlotLeft, PlotRight);
       bool nearRightEdge = sx > PlotRight - 70;
       return $"<text class=\"bode-selection-label\" x=\"{Attr(sx + (nearRightEdge ? -6 : 6))}\" y=\"{Attr(AmpPanelTop + 14)}\" text-anchor=\"{(nearRightEdge ? "end" : "start")}\">{FormatFrequency(_selectedPoint.Frequency)}</text>";
+    }
+  }
+
+  /// <summary>
+  /// T7 — text labels for the parameter overlays. Built at render time (like
+  /// SelectionLabel) because they depend on the current view window and
+  /// y-ranges, and emitted as MarkupString for the same RZ1023 reason as the
+  /// other SVG text — so their styles live in wwwroot/app.css, not here.
+  /// </summary>
+  private string OverlayLabels
+  {
+    get
+    {
+      var sb = new StringBuilder(256);
+
+      if (ShowCutoffFrequency && CutoffFrequencyHz is not null
+          && CutoffFrequencyHz >= ViewFMin && CutoffFrequencyHz <= ViewFMax)
+      {
+        var fx = MapX(CutoffFrequencyHz.Value, ViewFMin, ViewFMax, PlotLeft, PlotRight);
+        bool nearRightEdge = fx > PlotRight - 110;
+        sb.Append($"<text class=\"bode-overlay-label bode-overlay-label-cutoff\" x=\"{Attr(fx + (nearRightEdge ? -6 : 6))}\" y=\"{Attr(AmpPanelTop + 30)}\" text-anchor=\"{(nearRightEdge ? "end" : "start")}\">fc = {FormatFrequency(CutoffFrequencyHz.Value)}</text>");
+      }
+
+      if (ShowPassbandGain && PassbandGainDb is not null
+          && PassbandGainDb >= DbMin && PassbandGainDb <= DbMax)
+      {
+        var gy = MapY(PassbandGainDb.Value, DbMin, DbMax, AmpPanelTop, AmpPanelBottom);
+        sb.Append($"<text class=\"bode-overlay-label bode-overlay-label-gain\" x=\"{Attr(PlotRight - 6)}\" y=\"{Attr(gy - 6)}\" text-anchor=\"end\">förstärkning {FormatNumber(PassbandGainDb.Value)} dB</text>");
+      }
+
+      if (ShowRippleBand && RippleDb is not null && RippleDb > 0 && PassbandGainDb is not null)
+      {
+        // Label at the right edge, vertically centred in the band; skipped
+        // when the band centre is outside the visible y-range so it can
+        // never land outside the amplitude panel.
+        var cy = MapY(PassbandGainDb.Value, DbMin, DbMax, AmpPanelTop, AmpPanelBottom);
+        if (cy >= AmpPanelTop && cy <= AmpPanelBottom)
+        {
+          sb.Append($"<text class=\"bode-overlay-label bode-overlay-label-ripple\" x=\"{Attr(PlotRight - 6)}\" y=\"{Attr(cy + 4)}\" text-anchor=\"end\">rippel {FormatNumber(RippleDb.Value)} dB</text>");
+        }
+      }
+
+      return sb.ToString();
     }
   }
 

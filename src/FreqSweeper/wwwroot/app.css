@@ -357,3 +357,20 @@ tr.ongoing {
        the area being dragged through. */
     pointer-events: none;
 }
+/* T7 — BodePlot parameter-overlay labels. These <text> elements are emitted
+   as MarkupString, so they never receive the scoped-CSS attribute and must
+   be styled globally here (same reason as the selection label). */
+.bode-overlay-label {
+    font-family: var(--fs-font-mono, monospace);
+    font-size: 12px;
+    pointer-events: none;
+}
+
+.bode-overlay-label-cutoff {
+    fill: var(--fs-status-error, #f87171);
+}
+
+.bode-overlay-label-gain,
+.bode-overlay-label-ripple {
+    fill: var(--fs-status-online, #34d399);
+}
