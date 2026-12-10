@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FreqSweeper/FreqSweeper.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FreqSweeper.Tests/FreqSweeper.Tests.csproj" />
+  </Folder>
+</Solution>
