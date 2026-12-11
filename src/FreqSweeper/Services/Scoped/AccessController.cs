@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-namespace FreqSweeper.Application;
+namespace FreqSweeper.Services.Scoped;
 
 
 public sealed class AccessController : IDisposable

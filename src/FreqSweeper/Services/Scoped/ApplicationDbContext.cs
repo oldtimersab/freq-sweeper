@@ -3,15 +3,16 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
-namespace FreqSweeper.Data;
+namespace FreqSweeper.Services.Scoped;
 
 /// <summary>
 /// Defines tables and configurations for the database. An instance of this
-/// class is what the application uses to interface with the database. Instances
-/// of repository classes receive an instance of this class through dependency
-/// injection and uses it to send their queries and receive their results.
+/// class is what the application uses to interface with the database. This
+/// service is registered with a scoped lifetime but should not be injected
+/// directly since this is a Blazor SSR application, instead inject an instance
+/// of IDbContextFactory. For more information, read the description for
+/// <see cref="EntityFrameworkServiceCollectionExtensions.AddDbContextFactory"/>
 /// </summary>
-/// <param name="options"></param>
 public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
     : IdentityDbContext<User, IdentityRole<Guid>, Guid>(options)
 {

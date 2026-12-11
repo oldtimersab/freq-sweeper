@@ -1,4 +1,3 @@
-using System;
 using FreqSweeper.Models;
 
 namespace FreqSweeper.Services;

@@ -63,6 +63,8 @@
       - **Singleton** - Services added using `.AddSingleton()`, meaning a single
         instance for the whole application. Thread-safety is crucial, since
         every client will be funneled into the same instance.
+        - **Repositories** - Wrappers for common database read operations.
+          Implementations are stateless and therefore thread-safe.
       - **Transient** - Services added using `.AddTransient()`, meaning every
         occasion of the class is a new instance. Pages can be thought of as
         transient services, even though they are not added as services. This is

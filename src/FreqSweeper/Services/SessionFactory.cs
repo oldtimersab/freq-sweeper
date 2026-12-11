@@ -1,4 +1,3 @@
-using System;
 using FreqSweeper.Models.Entities;
 using FreqSweeper.Models.Enums;
 

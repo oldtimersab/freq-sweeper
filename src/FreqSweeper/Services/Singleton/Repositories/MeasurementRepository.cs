@@ -3,13 +3,15 @@ using FreqSweeper.Models.Entities;
 using FreqSweeper.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace FreqSweeper.Data.Repositories;
+namespace FreqSweeper.Services.Singleton.Repositories;
 
-public class MeasurementRepository(ApplicationDbContext db)
+public class MeasurementRepository(
+    IDbContextFactory<ApplicationDbContext> factory)
 {
     public async Task<List<MeasurementListItem>> LoadMeasurementListAsync(
         Guid userId, CancellationToken ct = default)
     {
+        using var db = await factory.CreateDbContextAsync(ct);
         var isAdmin = await db.Users.AnyAsync(
             u => u.Id == userId && u.IsAdmin,
             ct
@@ -42,6 +44,7 @@ public class MeasurementRepository(ApplicationDbContext db)
     public async Task<FrequencySweepDto> LoadFrequencySweepAsync(
         Guid measurementId, CancellationToken ct = default)
     {
+        using var db = await factory.CreateDbContextAsync(ct);
         return await db.FrequencySweeps
             .Where(s => s.Id == measurementId)
             .Select(s => new FrequencySweepDto

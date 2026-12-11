@@ -1,9 +1,8 @@
 using System.Threading.Channels;
-using FreqSweeper.Application;
 using FreqSweeper.Models.Dtos;
 using FreqSweeper.Models.Enums;
 
-namespace FreqSweeper.Services;
+namespace FreqSweeper.Services.Singleton;
 
 public sealed class MockInstrumentManager(
     IHostApplicationLifetime applicationLifetime,

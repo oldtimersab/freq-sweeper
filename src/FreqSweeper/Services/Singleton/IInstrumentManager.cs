@@ -1,7 +1,6 @@
-using FreqSweeper.Application;
 using FreqSweeper.Models.Dtos;
 
-namespace FreqSweeper.Services;
+namespace FreqSweeper.Services.Singleton;
 
 public interface IInstrumentManager
 {

@@ -1,7 +1,7 @@
 using FreqSweeper.Models.Dtos;
 using FreqSweeper.Services;
 
-namespace FreqSweeper.Application;
+namespace FreqSweeper.Services.Scoped;
 
 public sealed class CircuitManager(
     AccessController accessController,

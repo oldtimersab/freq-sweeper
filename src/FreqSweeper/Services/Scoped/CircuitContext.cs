@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Components.Server.Circuits;
 
-namespace FreqSweeper.Application;
+namespace FreqSweeper.Services.Scoped;
 
 /// <summary>
 /// Exposes the Blazor circuit ID of the current scoped service context.

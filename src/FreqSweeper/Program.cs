@@ -4,9 +4,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using FreqSweeper.Components;
 using FreqSweeper.Components.Account;
-using FreqSweeper.Application;
-using FreqSweeper.Data;
-using FreqSweeper.Services;
 using FreqSweeper.Models.Entities;
 
 var builder = WebApplication.CreateBuilder(args);

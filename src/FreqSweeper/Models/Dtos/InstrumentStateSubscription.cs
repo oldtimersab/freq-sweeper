@@ -1,6 +1,4 @@
-using FreqSweeper.Models.Dtos;
-
-namespace FreqSweeper.Application;
+namespace FreqSweeper.Models.Dtos;
 
 public sealed class InstrumentStateSubscription(
     InstrumentStateSnapshot initialSnapshot,

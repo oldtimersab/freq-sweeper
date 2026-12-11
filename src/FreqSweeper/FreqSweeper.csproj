@@ -19,6 +19,9 @@
   
   <ItemGroup>
     <Using Include="FreqSweeper.Data" />
+    <Using Include="FreqSweeper.Services" />
+    <Using Include="FreqSweeper.Services.Scoped" />
+    <Using Include="FreqSweeper.Services.Singleton" />
   </ItemGroup>
 
   <ItemGroup>
