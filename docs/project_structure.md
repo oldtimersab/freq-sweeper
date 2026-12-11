@@ -1,5 +1,8 @@
 - **.github** - GitHub related files.
   - **workflows** - Files that specify CI for GitHub Actions.
+  - *pull_request_template.md* - Default pull request description and review
+    checklist, including issue linkage, summary, AI disclosure, and reviewer
+    confirmation.
 - **docs** - Documents describing the project.
   - **assignments** - Assignments to turn in as part of the course.
 - **src** - Entire code base.
