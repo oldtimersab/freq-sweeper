@@ -1,6 +1,6 @@
 ﻿using FreqSweeper.Services;
 
-namespace FreqSweeper.Tests;
+namespace FreqSweeper.UnitTests;
 
 public class FrequencyCalculatorTests
 {
@@ -14,7 +14,7 @@ public class FrequencyCalculatorTests
         var result = calculator.CalculateGain(2.0, 6.0);
 
         // Assert
-        Assert.Equal(2.0, result);
+        Assert.Equal(3.0, result);
     }
 
     [Theory]

@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
-using FreqSweeper.Data;
 using FreqSweeper.Models.Dtos;
 using FreqSweeper.Models.Entities;
 using FreqSweeper.Models.Enums;

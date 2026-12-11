@@ -3,6 +3,8 @@
     <Project Path="src/FreqSweeper/FreqSweeper.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/FreqSweeper.Tests/FreqSweeper.Tests.csproj" />
+    <Project Path="tests/FreqSweeper.IntegrationTests/FreqSweeper.IntegrationTests.csproj" />
+    <Project Path="tests/FreqSweeper.ComponentTests/FreqSweeper.ComponentTests.csproj" />
+    <Project Path="tests/FreqSweeper.UnitTests/FreqSweeper.UnitTests.csproj" />
   </Folder>
 </Solution>
