@@ -31,7 +31,7 @@
 *Beslut: vad ni bestämde, varför, och vem som var med (till exempel PO). Länk om
 beslutet finns i en issue.*
 
-- Definition of Done behöver förtydligas.
+- Sami har konkretiserat [Definition of Done](https://github.com/oldtimersab/freq-sweeper/issues/44) för pull requests.
 
 ### 4. Hinder och problem
 
