@@ -1,8 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
-using FreqSweeper.Models.Dtos;
-using FreqSweeper.Models.Entities;
-using FreqSweeper.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace FreqSweeper.Services;
@@ -13,17 +10,11 @@ public sealed class SessionManager(
     ILogger<SessionManager> logger
 ) : IAsyncDisposable
 {
-    readonly object _gate = new();
+    readonly Lock _gate = new();
     readonly Dictionary<Guid, ActiveMeasurementRun> _activeRuns = [];
     readonly Dictionary<Guid, Guid> _instrumentRunIds = [];
     readonly Dictionary<Guid, ListSubscriber> _listSubscribers = [];
     bool _disposed;
-
-    public async Task<InstrumentStateSubscription>
-    SubscribeToInstrumentStateAsync(AuthenticatedCircuit connection)
-    {
-        throw new NotImplementedException();
-    }
 
     public async Task<Guid> StartMeasurementAsync(
         Guid userId,
@@ -58,7 +49,7 @@ public sealed class SessionManager(
         var run = new ActiveMeasurementRun(
             Guid.NewGuid(),
             userId,
-            user.UserName,
+            user.DisplayName,
             instrumentId,
             instrument.Name,
             operation.Kind,

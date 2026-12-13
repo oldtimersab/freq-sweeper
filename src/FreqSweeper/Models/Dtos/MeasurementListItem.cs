@@ -7,7 +7,10 @@ namespace FreqSweeper.Models.Dtos;
 /// </summary>
 public sealed record MeasurementListItem
 {
-    public required Guid Id { get; init; }
+    /// <summary>
+    /// The database primary key corresponding to this item.
+    /// </summary>
+    public required Guid MeasurementId { get; init; }
 
     public required string MeasurementName { get; init; }
     public required MeasurementKind Kind { get; init; }

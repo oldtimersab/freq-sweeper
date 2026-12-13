@@ -1,4 +1,3 @@
-using FreqSweeper.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace FreqSweeper.Services.Singleton.Repositories;

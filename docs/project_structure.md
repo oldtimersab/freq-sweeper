@@ -41,7 +41,8 @@
       - **Dtos** - Data Transfer Objects that represent specific types of data
         passed around the application, such as the data to be displayed for an
         instrument card. Primarily define these as `record` types, but `class`
-        types are allowed when not applicable.
+        types are allowed when not applicable. If an entity type with the same
+        name exists, "Dto" is added as a suffix for the DTO.
       - **Entities** - `class` types that define database table columns and
         relations between tables. An instance of one of these classes represent
         a row in the table corresponding to the entity type. The tables are

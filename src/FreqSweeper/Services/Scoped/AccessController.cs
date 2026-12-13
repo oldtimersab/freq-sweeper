@@ -1,33 +1,28 @@
 using System.Security.Claims;
-using FreqSweeper.Data;
-using FreqSweeper.Models.Dtos;
-using FreqSweeper.Models.Entities;
 using Microsoft.AspNetCore.Components.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace FreqSweeper.Services.Scoped;
 
-
 public sealed class AccessController : IDisposable
 {
-    readonly AuthenticationStateProvider authenticationStateProvider;
-    readonly IDbContextFactory<ApplicationDbContext> dbContextFactory;
-    readonly Lock authenticationStateLock = new();
-    Task<AuthenticationState> authenticationStateTask;
+    readonly AuthenticationStateProvider _authenticationStateProvider;
+    readonly IDbContextFactory<ApplicationDbContext> _dbContextFactory;
+    readonly Lock _authenticationStateLock = new();
+    Task<AuthenticationState> _authenticationStateTask;
 
     public AccessController(
         AuthenticationStateProvider authenticationStateProvider,
         IDbContextFactory<ApplicationDbContext> dbContextFactory)
     {
-        this.authenticationStateProvider = authenticationStateProvider;
-        this.dbContextFactory = dbContextFactory;
+        _authenticationStateProvider = authenticationStateProvider;
+        _dbContextFactory = dbContextFactory;
 
-        lock (authenticationStateLock)
+        lock (_authenticationStateLock)
         {
             authenticationStateProvider.AuthenticationStateChanged +=
                 OnAuthenticationStateChanged;
-            authenticationStateTask =
+            _authenticationStateTask =
                 authenticationStateProvider.GetAuthenticationStateAsync();
         }
     }
@@ -54,9 +49,9 @@ public sealed class AccessController : IDisposable
         CancellationToken cancellationToken = default)
     {
         Task<AuthenticationState> currentAuthenticationStateTask;
-        lock (authenticationStateLock)
+        lock (_authenticationStateLock)
         {
-            currentAuthenticationStateTask = authenticationStateTask;
+            currentAuthenticationStateTask = _authenticationStateTask;
         }
 
         var principal = (await currentAuthenticationStateTask).User;
@@ -75,7 +70,7 @@ public sealed class AccessController : IDisposable
                 "The authenticated user does not have a valid user ID claim.");
         }
 
-        await using var db = await dbContextFactory.CreateDbContextAsync(
+        await using var db = await _dbContextFactory.CreateDbContextAsync(
             cancellationToken);
 
         var user = await db.Users
@@ -94,18 +89,18 @@ public sealed class AccessController : IDisposable
         return user;
     }
 
-    private void OnAuthenticationStateChanged(
+    void OnAuthenticationStateChanged(
         Task<AuthenticationState> authenticationStateTask)
     {
-        lock (authenticationStateLock)
+        lock (_authenticationStateLock)
         {
-            this.authenticationStateTask = authenticationStateTask;
+            _authenticationStateTask = authenticationStateTask;
         }
     }
 
     public void Dispose()
     {
-        authenticationStateProvider.AuthenticationStateChanged -=
+        _authenticationStateProvider.AuthenticationStateChanged -=
             OnAuthenticationStateChanged;
     }
 }

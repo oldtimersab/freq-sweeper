@@ -1,9 +1,7 @@
-using FreqSweeper.Models.Dtos;
-
 namespace FreqSweeper.Services.Singleton;
 
 public interface IInstrumentManager
 {
-    Task<InstrumentStateSubscription> SubscribeToInstrumentStateAsync(
+    Task<Subscription<InstrumentState>> SubscribeToInstrumentStateAsync(
         AuthenticatedCircuit connection);
 }

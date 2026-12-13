@@ -1,5 +1,3 @@
-using FreqSweeper.Models;
-
 namespace FreqSweeper.Services;
 
 /// <summary>
@@ -14,7 +12,7 @@ public interface IOscilloscopeSession : IInstrumentSession
     /// <param name="parameters"></param>
     /// <param name="ct"></param>
     /// <returns></returns>
-    IAsyncEnumerable<FrequencySweepPoint> RunFrequencySweepAsync(
+    IAsyncEnumerable<FrequencySweepPointDto> RunFrequencySweepAsync(
         FrequencySweepParameters parameters,
         CancellationToken ct
     );

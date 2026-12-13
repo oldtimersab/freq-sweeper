@@ -1,6 +1,3 @@
-using FreqSweeper.Models.Dtos;
-using FreqSweeper.Models.Entities;
-using FreqSweeper.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace FreqSweeper.Services.Singleton.Repositories;
@@ -26,7 +23,7 @@ public class MeasurementRepository(
         return await query
             .Select(m => new MeasurementListItem
             {
-                Id = m.Id,
+                MeasurementId = m.Id,
                 MeasurementName = m.Name,
                 Kind = m is FrequencySweep
                     ? MeasurementKind.FrequencySweep
@@ -34,7 +31,7 @@ public class MeasurementRepository(
                 StartedAt = m.StartedAt,
                 Duration = m.CompletedAt - m.StartedAt,
                 InstrumentName = m.Instrument.Name,
-                UserName = m.User.UserName,
+                UserName = m.User.DisplayName,
                 Status = MeasurementStatus.Completed,
                 ProgressPercentage = 100
             })

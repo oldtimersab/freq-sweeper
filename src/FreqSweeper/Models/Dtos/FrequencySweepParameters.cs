@@ -1,4 +1,4 @@
-namespace FreqSweeper.Models;
+namespace FreqSweeper.Models.Dtos;
 
 /// <summary>
 /// Parameters provided by user for a frequency sweep they want to perform on a

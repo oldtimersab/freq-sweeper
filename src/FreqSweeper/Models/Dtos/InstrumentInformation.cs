@@ -1,4 +1,4 @@
-namespace FreqSweeper.Models;
+namespace FreqSweeper.Models.Dtos;
 
 /// <summary>
 /// Information unique to a specific instrument. It is fetched from an

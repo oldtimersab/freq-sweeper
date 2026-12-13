@@ -1,4 +1,3 @@
-using FreqSweeper.Models;
 using RohdeSchwarz.RsInstrument;
 
 namespace FreqSweeper.Services;
@@ -27,7 +26,7 @@ public class Rtb22Session(RsInstrument instrument) : IOscilloscopeSession
         throw new NotImplementedException();
     }
 
-    public IAsyncEnumerable<FrequencySweepPoint>
+    public IAsyncEnumerable<FrequencySweepPointDto>
     RunFrequencySweepAsync(FrequencySweepParameters parameters,
     CancellationToken ct)
     {

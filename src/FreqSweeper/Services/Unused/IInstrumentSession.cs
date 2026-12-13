@@ -1,5 +1,3 @@
-using FreqSweeper.Models;
-
 namespace FreqSweeper.Services;
 
 /// <summary>

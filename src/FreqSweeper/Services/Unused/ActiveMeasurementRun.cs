@@ -1,6 +1,4 @@
 using System.Threading.Channels;
-using FreqSweeper.Models.Dtos;
-using FreqSweeper.Models.Enums;
 
 namespace FreqSweeper.Services;
 
@@ -12,9 +10,9 @@ namespace FreqSweeper.Services;
 /// subscribers. New subscribers receive the run's update history before live
 /// updates.
 /// </remarks>
-internal sealed class ActiveMeasurementRun : IDisposable
+sealed class ActiveMeasurementRun : IDisposable
 {
-    readonly object _gate = new();
+    readonly Lock _gate = new();
     readonly CancellationTokenSource _cancellationTokenSource;
     // Waiters must not observe the placeholder task before the runner is assigned.
     readonly TaskCompletionSource _executionTaskAssigned =
@@ -36,7 +34,7 @@ internal sealed class ActiveMeasurementRun : IDisposable
     public ActiveMeasurementRun(
         Guid id,
         Guid userId,
-        string? userName,
+        string userName,
         Guid instrumentId,
         string instrumentName,
         MeasurementKind kind,
@@ -63,7 +61,7 @@ internal sealed class ActiveMeasurementRun : IDisposable
 
     public Guid UserId { get; }
 
-    public string? UserName { get; }
+    public string UserName { get; }
 
     public Guid InstrumentId { get; }
 
@@ -118,7 +116,7 @@ internal sealed class ActiveMeasurementRun : IDisposable
         {
             return new MeasurementListItem
             {
-                Id = Id,
+                MeasurementId = Id,
                 MeasurementName = MeasurementName,
                 Kind = Kind,
                 StartedAt = StartedAtUtc,

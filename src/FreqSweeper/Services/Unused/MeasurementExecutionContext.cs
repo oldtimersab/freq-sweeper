@@ -1,5 +1,3 @@
-using FreqSweeper.Models.Entities;
-
 namespace FreqSweeper.Services;
 
 public sealed class MeasurementExecutionContext
@@ -10,7 +8,7 @@ public sealed class MeasurementExecutionContext
     internal MeasurementExecutionContext(
         Guid measurementId,
         Guid userId,
-        string? userName,
+        string userName,
         string measurementName,
         DateTime startedAtUtc,
         Instrument instrument,
@@ -32,7 +30,7 @@ public sealed class MeasurementExecutionContext
 
     public Guid UserId { get; }
 
-    public string? UserName { get; }
+    public string UserName { get; }
 
     public string MeasurementName { get; }
 

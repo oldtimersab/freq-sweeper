@@ -1,6 +1,4 @@
 using System.Threading.Channels;
-using FreqSweeper.Models.Dtos;
-using FreqSweeper.Models.Enums;
 
 namespace FreqSweeper.Services.Singleton;
 
@@ -12,9 +10,9 @@ public sealed class MockInstrumentManager(
     const double MockMeasurementFailureProbability = 0.05;
     const double MockInstrumentOfflineProbability = 0.10;
     const double MockMeasurementStartProbability = 2.0 / 3.0;
-    static readonly TimeSpan FailedStatusDuration = TimeSpan.FromSeconds(5);
+    static readonly TimeSpan s_failedStatusDuration = TimeSpan.FromSeconds(5);
 
-    static readonly InstrumentDto[] MockInstrumentCatalog =
+    static readonly InstrumentDto[] s_mockInstrumentCatalog =
     [
         new()
         {
@@ -74,10 +72,10 @@ public sealed class MockInstrumentManager(
 
     sealed record InstrumentStateSubscriber(
         AuthenticatedCircuit Connection,
-        Channel<InstrumentStateUpdate> Channel
+        Channel<SubscriptionUpdate> Channel
     );
 
-    readonly object _gate = new();
+    readonly Lock _gate = new();
     readonly Dictionary<Guid, InstrumentState> _instrumentStates = [];
     readonly Dictionary<Guid, InstrumentStateSubscriber> _instrumentStateSubscribers = [];
     readonly Dictionary<Guid, DateTime> _failedInstrumentRecoveryTimes = [];
@@ -86,13 +84,13 @@ public sealed class MockInstrumentManager(
         CancellationTokenSource.CreateLinkedTokenSource(
             applicationLifetime.ApplicationStopping
         );
-    List<UserDto> _mockUsers = [];
+    readonly List<UserDto> _mockUsers = [];
     Task _instrumentUpdateTask = Task.CompletedTask;
     long _instrumentStateSequenceNumber;
     bool _instrumentStatesInitialized;
     bool _disposed;
 
-    public Task<InstrumentStateSubscription>
+    public Task<Subscription<InstrumentState>>
     SubscribeToInstrumentStateAsync(AuthenticatedCircuit connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
@@ -100,12 +98,12 @@ public sealed class MockInstrumentManager(
         ArgumentException.ThrowIfNullOrWhiteSpace(connection.CircuitId);
 
         var subscriptionId = Guid.NewGuid();
-        var channel = Channel.CreateUnbounded<InstrumentStateUpdate>(
+        var channel = Channel.CreateUnbounded<SubscriptionUpdate>(
             new UnboundedChannelOptions { SingleReader = true, SingleWriter = false }
         );
 
         int subscriberCount;
-        InstrumentStateSnapshot snapshot;
+        Snapshot<InstrumentState> snapshot;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -116,10 +114,10 @@ public sealed class MockInstrumentManager(
                 new InstrumentStateSubscriber(connection, channel)
             );
             subscriberCount = _instrumentStateSubscribers.Count;
-            snapshot = new InstrumentStateSnapshot
+            snapshot = new()
             {
                 SequenceNumber = _instrumentStateSequenceNumber,
-                Instruments = _instrumentStates.Values
+                Items = _instrumentStates.Values
                     .OrderBy(state => state.Instrument.Name)
                     .ToArray()
             };
@@ -134,7 +132,7 @@ public sealed class MockInstrumentManager(
         );
 
         return Task.FromResult(
-            new InstrumentStateSubscription(
+            new Subscription<InstrumentState>(
                 snapshot,
                 channel.Reader.ReadAllAsync(),
                 () => UnsubscribeFromInstrumentState(subscriptionId)
@@ -154,7 +152,7 @@ public sealed class MockInstrumentManager(
             return;
         }
 
-        foreach (var instrument in MockInstrumentCatalog)
+        foreach (var instrument in s_mockInstrumentCatalog)
         {
             _instrumentStates.Add(
                 instrument.Id,
@@ -314,7 +312,7 @@ public sealed class MockInstrumentManager(
             if (Random.Shared.NextDouble() < MockMeasurementFailureProbability)
             {
                 _failedInstrumentRecoveryTimes[instrumentId] =
-                    DateTime.UtcNow + FailedStatusDuration;
+                    DateTime.UtcNow + s_failedStatusDuration;
                 PublishInstrumentStateUpdateUnderLock(
                     instrumentId,
                     currentState with
