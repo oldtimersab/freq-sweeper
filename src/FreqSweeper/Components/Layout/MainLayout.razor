@@ -1,20 +1,39 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@implements IDisposable
 @inject NavigationManager NavigationManager
 
-<div class="page">
-    @if (!IsLoginPage)
+<div class="fs-shell">
+    @if (!IsAuthPage)
     {
-        <AuthorizeView>
-            <Authorized>
-                <div class="sidebar">
-                    <NavMenu />
-                </div>
-            </Authorized>
-        </AuthorizeView>
+        <header class="fs-topbar">
+            <a class="fs-brand" href="">
+                <span class="fs-brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                        <path d="M2 8 q2 -5 4 0 t4 0 t4 0" fill="none" stroke="currentColor" stroke-width="1.6" />
+                    </svg>
+                </span>
+                FreqSweeper
+            </a>
+
+            <NavMenu />
+
+            <AuthorizeView>
+                <Authorized Context="auth">
+                    <span class="fs-user-badge">
+                        <span class="fs-user-dot" aria-hidden="true"></span>
+                        @DisplayName(auth)@RoleSuffix(auth)
+                    </span>
+                    <form action="Account/Logout" method="post" class="fs-logout-form">
+                        <input type="hidden" name="ReturnUrl" value="@CurrentPath" />
+                        <button type="submit" class="btn btn-outline-secondary fs-logout-btn">Logga ut</button>
+                    </form>
+                </Authorized>
+            </AuthorizeView>
+        </header>
     }
 
-    <main>
-        <article class="content px-4">
+    <main class="fs-main">
+        <article class="fs-content">
             @Body
         </article>
     </main>
@@ -27,18 +46,34 @@
 </div>
 
 @code {
-    private bool IsLoginPage
-    {
-        get
-        {
-            var path = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
-            var queryIndex = path.IndexOf('?');
-            if (queryIndex >= 0)
-            {
-                path = path[..queryIndex];
-            }
+    private string CurrentPath => NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
 
-            return string.Equals(path.TrimEnd('/'), "Account/Login", StringComparison.OrdinalIgnoreCase);
-        }
+    /// <summary>
+    /// The top bar (including Logga ut) is hidden on Inloggning and Registrering.
+    /// </summary>
+    private bool IsAuthPage =>
+        CurrentPath.StartsWith("Account/Login", StringComparison.OrdinalIgnoreCase) ||
+        CurrentPath.StartsWith("Account/Register", StringComparison.OrdinalIgnoreCase);
+
+    protected override void OnInitialized()
+    {
+        NavigationManager.LocationChanged += OnLocationChanged;
     }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => StateHasChanged();
+
+    // Merge note: prefers the DisplayName claim issued by Elias'
+    // DisplayNameClaimsPrincipalFactory, falling back to the raw identity name.
+    private static string DisplayName(AuthenticationState auth) =>
+        auth.User.FindFirst("DisplayName")?.Value
+        ?? auth.User.Identity?.Name
+        ?? "Okänd användare";
+
+    /// <summary>
+    /// Appends " · Admin" when the signed-in user carries an admin claim.
+    /// </summary>
+    private static string RoleSuffix(AuthenticationState auth) =>
+        (auth.User.FindFirst("IsAdmin")?.Value == "true" || auth.User.IsInRole("Admin")) ? " · Admin" : string.Empty;
+
+    public void Dispose() => NavigationManager.LocationChanged -= OnLocationChanged;
 }

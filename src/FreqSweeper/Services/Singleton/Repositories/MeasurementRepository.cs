@@ -69,4 +69,49 @@ public class MeasurementRepository(
             })
             .SingleAsync(ct);
     }
+
+    /// <summary>
+    /// Renames a measurement. Only the performing user or an admin may rename;
+    /// returns false when the measurement does not exist or the caller lacks
+    /// permission.
+    /// </summary>
+    public async Task<bool> RenameAsync(
+        Guid measurementId, string newName, Guid userId, bool isAdmin,
+        CancellationToken ct = default)
+    {
+        using var db = await factory.CreateDbContextAsync(ct);
+        var measurement = await db.Measurements
+            .FirstOrDefaultAsync(m => m.Id == measurementId, ct);
+        if (measurement is null || (!isAdmin && measurement.UserId != userId))
+        {
+            return false;
+        }
+
+        measurement.Name = newName;
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>
+    /// Deletes a measurement (and, by cascade, its points). Only the performing
+    /// user or an admin may delete; returns false when the measurement does not
+    /// exist or the caller lacks permission.
+    /// TODO: abort the live session via SessionManager when deleting an ongoing
+    /// run. With mock data all runs are completed, so the simple path is used.
+    /// </summary>
+    public async Task<bool> DeleteAsync(
+        Guid measurementId, Guid userId, bool isAdmin, CancellationToken ct = default)
+    {
+        using var db = await factory.CreateDbContextAsync(ct);
+        var measurement = await db.Measurements
+            .FirstOrDefaultAsync(m => m.Id == measurementId, ct);
+        if (measurement is null || (!isAdmin && measurement.UserId != userId))
+        {
+            return false;
+        }
+
+        db.Measurements.Remove(measurement);
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
 }

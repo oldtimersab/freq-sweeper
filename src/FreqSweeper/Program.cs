@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using FreqSweeper.Components;
 using FreqSweeper.Components.Account;
 using FreqSweeper.Models.Entities;
+using FreqSweeper.Data.Seeding;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +35,7 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 builder.Services.AddSingleton<SessionFactory>();
 builder.Services.AddSingleton<IInstrumentManager, MockInstrumentManager>();
+builder.Services.AddSingleton<MeasurementRepository>();
 
 builder.Services.AddIdentityCore<User>(options =>
     {
@@ -49,12 +51,32 @@ builder.Services.AddSingleton<IEmailSender<User>, IdentityNoOpEmailSender>();
 
 var app = builder.Build();
 
+// Apply any pending migrations first so the schema is up to date.
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var dbContextFactory = scope.ServiceProvider
         .GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
     await using var dbContext = await dbContextFactory.CreateDbContextAsync();
     await dbContext.Database.MigrateAsync();
+}
+
+// Seed mock measurement data so the measurement pages can be developed
+// without a physical RTB22. Development only; never runs in Production.
+// Runs after migrations so the schema already includes the latest changes.
+if (builder.Environment.IsDevelopment())
+{
+    try
+    {
+        using var seedScope = app.Services.CreateScope();
+        await MockMeasurementSeeder.SeedAsync(seedScope.ServiceProvider);
+    }
+    catch (Exception ex)
+    {
+        // Don't prevent the app from starting (e.g. migrations not applied yet;
+        // apply them via /efcore-migrations and restart).
+        app.Logger.LogError(
+            ex, "Mock measurement seeding failed; continuing without seeded data.");
+    }
 }
 
 // Configure the HTTP request pipeline.

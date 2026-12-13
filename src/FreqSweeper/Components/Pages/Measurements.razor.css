@@ -1,0 +1,105 @@
+/* Mätresultatlista — page-scoped styles. Global tokens with the fs- prefix
+   live in wwwroot/app.css; only page-specific layout is defined here. */
+
+.measurements-header {
+    margin-bottom: 1.5rem;
+}
+
+.measurements-page h1 {
+    margin: 0;
+    font-size: 1.625rem;
+    font-weight: 700;
+}
+
+.measurements-subtitle {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--fs-text-muted);
+}
+
+.measurements-error {
+    color: var(--fs-status-error);
+}
+
+.measurements-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 180px;
+}
+
+.filter-label {
+    font-size: 0.8125rem;
+    color: var(--fs-text-muted);
+}
+
+.measurements-table-card {
+    overflow-x: auto;
+}
+
+.measurements-table {
+    min-width: 760px;
+}
+
+.measurements-actions {
+    white-space: nowrap;
+}
+
+/* Ongoing runs get the global .ongoing row accent (app.css) plus a small
+   progress bar under the status badge. */
+.measurements-progress {
+    margin-top: 0.375rem;
+    max-width: 120px;
+}
+
+/* No global badge style for failed measurements yet — scoped only. */
+.badge.failed {
+    color: var(--fs-status-error);
+    background-color: rgba(248, 113, 113, 0.10);
+    border: 1px solid rgba(248, 113, 113, 0.6);
+}
+
+.measurements-empty-card {
+    padding: 0;
+}
+
+.measurements-empty {
+    margin: 0;
+    padding: 2.5rem 1rem;
+    text-align: center;
+    color: var(--fs-text-muted);
+}
+
+/* Rename modal — darkened backdrop (global .fs-backdrop), clicking outside
+   cancels via @onclick on the backdrop. */
+.measurements-rename-backdrop {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.measurements-rename-card {
+    width: 100%;
+    max-width: 420px;
+    margin: 0;
+    padding: 1.5rem;
+}
+
+.measurements-rename-card h2 {
+    margin-top: 0;
+    font-size: 1.125rem;
+}
+
+.measurements-rename-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+}
