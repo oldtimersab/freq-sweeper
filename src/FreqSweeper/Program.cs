@@ -4,11 +4,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using FreqSweeper.Components;
 using FreqSweeper.Components.Account;
-using FreqSweeper.Application;
-using FreqSweeper.Data;
-using FreqSweeper.Data.Repositories;
-using FreqSweeper.Data.Seeding;
-using FreqSweeper.Services;
 using FreqSweeper.Models.Entities;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,7 +13,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddCascadingAuthenticationState();
-builder.Services.AddScoped<InstrumentService>();
+builder.Services.AddScoped<CircuitManager>();
 builder.Services.AddScoped<CircuitContext>();
 builder.Services.AddScoped<CircuitHandler>(services =>
     services.GetRequiredService<CircuitContext>());

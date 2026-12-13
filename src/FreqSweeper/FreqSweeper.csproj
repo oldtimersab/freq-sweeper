@@ -9,16 +9,29 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Update="Data\app.db" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="11.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.0" />
     <PackageReference Include="RsInstrument" Version="1.25.1" />
+  </ItemGroup>
+  
+  <ItemGroup>
+    <Using Include="FreqSweeper.Data" />
+    <Using Include="FreqSweeper.Models" />
+    <Using Include="FreqSweeper.Models.Dtos" />
+    <Using Include="FreqSweeper.Models.Entities" />
+    <Using Include="FreqSweeper.Models.Enums" />
+    <Using Include="FreqSweeper.Services" />
+    <Using Include="FreqSweeper.Services.Scoped" />
+    <Using Include="FreqSweeper.Services.Singleton" />
+    <Using Include="FreqSweeper.Services.Singleton.Repositories" />
+    <Using Include="FreqSweeper.Services.Transient" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Data\app.db" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,102 @@
+fysika:
+  type: Book
+  title: "Fysika: Nya Fysikalia: Tabell- och formelsamling i fysik"
+  author: Erik Elfgren
+  volume: 6
+  page-total: 23
+  date: 2020-09-09
+
+heureka:
+  type: Book
+  title: Heureka Fysik 2
+  author:
+    - Rune Alphonce
+    - Lars Bergström
+    - Per Gunnvald
+    - Erik Johansson
+    - Roy Nilsson
+  volume: 1
+  page-total: 336
+  date: 2012-06-22
+
+syntes-kemi-1:
+  type: Book
+  title: Syntes Kemi 1
+  author: Anders Henriksson
+  volume: 2
+  page-total: 305
+  date: 2011-03-17
+
+experimentell-metodik:
+  type: Book
+  title: Experimentell Metodik
+  author:
+    - Thore Bucht
+    - Bo Kjellmert
+    - Torbjörn Löfqvist
+    - Nils Almqvist
+  volume: 6
+  page-total: 63
+  date: 2013-08-21
+
+tuning-fork:
+  type: Web
+  title: Tuning fork
+  author: Wikipedia
+  url: https://en.wikipedia.org/wiki/Tuning_fork
+  date: 2024-11-12
+
+teknologi:
+  type: Book
+  title: Formelsamling för Teknologi och Konstruktion M
+  author:
+    - Sture Lönnelid
+    - Rune Norberg
+  volume: 6
+  page-total: 46
+  date: 2010
+
+algoritmer:
+  type: Book
+  title: Introduction to Algorithms
+  author:
+    - Thomas H. Cormen
+    - Charles E. Leiserson
+    - Ronald L. Rivest
+    - Clifford Stein
+  volume: 4
+  page-total: 1290
+  date: 2022
+
+max-sub-array:
+  type: Web
+  title: Maximum Sum SubArray using Divide and Conquer
+  author: Abhimanyu Chauhan
+  url: https://www.geeksforgeeks.org/dsa/maximum-sum-subarray-using-divide-and-conquer-set-2/
+  date: 2025-07-11
+
+comp-internet-security:
+  type: Book
+  title: Computer & Internet Security
+  author: Wenliang Du
+  volume: 2
+  page-total: 657
+  date: 2019
+
+pep263:
+  type: Web
+  title: PEP 263 – Defining Python Source Code Encodings
+  author:
+    - Marc-André Lemburg
+    - Martin von Löwis
+  url: https://peps.python.org/pep-0263/
+  data: 2001-06-06
+
+comp-sec-principles-practice:
+  type: Book
+  title: Computer Security Principles and Practice
+  author:
+    - Stallings William
+    - Brown Lawrie
+  volume: 4
+  date: 2018

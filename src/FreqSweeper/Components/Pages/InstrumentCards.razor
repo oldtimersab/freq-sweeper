@@ -2,10 +2,11 @@
 
 @implements IAsyncDisposable
 
-@inject InstrumentService InstrumentService
+@inject CircuitManager CircuitManager
+@inject IInstrumentManager InstrumentManager
+
 @inject ILogger<InstrumentCards> Logger
 
-@using FreqSweeper.Application
 @using FreqSweeper.Models.Dtos
 @using FreqSweeper.Models.Enums
 
@@ -97,7 +98,7 @@ else if (_instrumentStates.Count > 0)
 
 @code {
     readonly Dictionary<Guid, InstrumentState> _instrumentStates = [];
-    InstrumentStateSubscription? _subscription;
+    Subscription<InstrumentState>? _subscription;
     CancellationTokenSource? _updatesCancellation;
     Task? _updatesTask;
     long _lastSequenceNumber;
@@ -113,15 +114,16 @@ else if (_instrumentStates.Count > 0)
             return;
         }
 
-        _subscription = await InstrumentService
-            .SubscribeToInstrumentStateAsync();
+        _subscription = await CircuitManager
+            .UseAuthenticatedCircuitAsync(circuit =>
+                InstrumentManager.SubscribeToInstrumentStateAsync(circuit));
 
-        foreach (var state in _subscription.InitialSnapshot.Instruments)
+        foreach (var state in _subscription.Snapshot.Items)
         {
             _instrumentStates.Add(state.Instrument.Id, state);
         }
 
-        _lastSequenceNumber = _subscription.InitialSnapshot.SequenceNumber;
+        _lastSequenceNumber = _subscription.Snapshot.SequenceNumber;
         _isLoading = false;
         _updatesCancellation = new CancellationTokenSource();
         _updatesTask = ConsumeUpdatesAsync(
@@ -160,7 +162,7 @@ else if (_instrumentStates.Count > 0)
     }
 
     async Task ConsumeUpdatesAsync(
-        InstrumentStateSubscription subscription,
+        Subscription<InstrumentState> subscription,
         CancellationToken cancellationToken
     )
     {
@@ -222,6 +224,7 @@ else if (_instrumentStates.Count > 0)
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            Logger.LogInformation("Instrument state stream ended due to cancellation.");
         }
         catch (Exception exception)
         {
