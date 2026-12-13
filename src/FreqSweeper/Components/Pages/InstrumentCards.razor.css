@@ -1,0 +1,10 @@
+.instrument-card {
+    height: 18rem;
+    min-width: 0;
+    width: 100%;
+    color: var(--fs-text);
+}
+
+.instrument-card .card-body {
+    overflow-y: auto;
+}

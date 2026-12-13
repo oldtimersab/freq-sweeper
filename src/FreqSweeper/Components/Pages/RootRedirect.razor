@@ -1,0 +1,12 @@
+@* Redirect every request to / to /instruments. *@
+
+@page "/"
+
+@inject NavigationManager NavigationManager
+
+@code {
+    protected override void OnInitialized()
+    {
+        NavigationManager.NavigateTo("/instruments", forceLoad: true);
+    }
+}

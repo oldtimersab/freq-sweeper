@@ -1,0 +1,18 @@
+﻿@page "/instruments"
+
+@attribute [Authorize]
+
+<PageTitle>Instruments</PageTitle>
+
+<h1>Instruments</h1>
+
+<AuthorizeView Roles="Admin">
+    <Authorized>
+        <p>Admin content</p>
+    </Authorized>
+    <NotAuthorized>
+        <p>Non-admin content</p>
+    </NotAuthorized>
+</AuthorizeView>
+
+<InstrumentCards/>

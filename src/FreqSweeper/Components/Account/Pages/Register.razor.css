@@ -1,0 +1,28 @@
+.register-page {
+    min-height: calc(100vh - 1.1rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+.register-page > h1,
+.register-page > .row,
+.register-page > section {
+    width: 100%;
+    max-width: 36rem;
+}
+
+.register-page > .row {
+    margin-inline: 0;
+    justify-content: center;
+}
+
+.register-page .row > .col-lg-6 {
+    flex: 0 0 100%;
+    max-width: 100%;
+}
+
+.register-page > section {
+    margin-top: 1.5rem;
+}

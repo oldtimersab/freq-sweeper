@@ -1,0 +1,28 @@
+.login-page {
+    min-height: calc(100vh - 1.1rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+.login-page > h1,
+.login-page > .row,
+.login-page > section {
+    width: 100%;
+    max-width: 36rem;
+}
+
+.login-page > .row {
+    margin-inline: 0;
+    justify-content: center;
+}
+
+.login-page .row > .col-lg-6 {
+    flex: 0 0 100%;
+    max-width: 100%;
+}
+
+.login-page > section {
+    margin-top: 1.5rem;
+}
