@@ -106,7 +106,7 @@
             @foreach (var item in FilteredItems)
             {
               <tr class="@RowClass(item)">
-                <td><a href="matningar/@item.Id">@item.MeasurementName</a></td>
+                <td><a href="matningar/@item.MeasurementId">@item.MeasurementName</a></td>
                 <td>@item.InstrumentName</td>
                 <td>@(item.UserName ?? "—")</td>
                 <td class="mono">@FormatStartedAt(item.StartedAt)</td>
@@ -290,7 +290,7 @@
       return;
     }
 
-    if (await Repository.RenameAsync(RenamingItem.Id, newName, CurrentUserId.Value, IsAdmin))
+    if (await Repository.RenameAsync(RenamingItem.MeasurementId, newName, CurrentUserId.Value, IsAdmin))
     {
       var index = AllItems.IndexOf(RenamingItem);
       if (index >= 0)
@@ -312,7 +312,7 @@
     // TODO: abort the live session via SessionManager when deleting an
     // ongoing run. With mock data all runs are completed, so the simple
     // delete path is sufficient for now.
-    if (await Repository.DeleteAsync(item.Id, CurrentUserId.Value, IsAdmin))
+    if (await Repository.DeleteAsync(item.MeasurementId, CurrentUserId.Value, IsAdmin))
     {
       AllItems.Remove(item);
     }

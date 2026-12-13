@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using FreqSweeper.Components;
 using FreqSweeper.Components.Account;
 using FreqSweeper.Models.Entities;
+using FreqSweeper.Data.Seeding;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,12 +35,7 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 builder.Services.AddSingleton<SessionFactory>();
 builder.Services.AddSingleton<IInstrumentManager, MockInstrumentManager>();
-
-// Repositories create their own DbContext from the factory (ApplicationDbContext
-// is registered via AddDbContextFactory, not as a scoped service) and dispose
-// it when their DI scope ends.
-builder.Services.AddScoped(sp => new MeasurementRepository(
-    sp.GetRequiredService<IDbContextFactory<ApplicationDbContext>>().CreateDbContext()));
+builder.Services.AddSingleton<MeasurementRepository>();
 
 builder.Services.AddIdentityCore<User>(options =>
     {

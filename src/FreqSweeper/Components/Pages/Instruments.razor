@@ -4,7 +4,8 @@
 @rendermode InteractiveServer
 @implements IAsyncDisposable
 @inject AuthenticationStateProvider AuthProvider
-@inject InstrumentService InstrumentService
+@inject CircuitManager CircuitManager
+@inject IInstrumentManager InstrumentManager
 @inject ILogger<Instruments> Logger
 
 <PageTitle>FreqSweeper – Instrument</PageTitle>
@@ -57,7 +58,7 @@
   readonly Dictionary<Guid, InstrumentState> _instrumentStates = [];
   readonly Dictionary<Guid, DateTime> _lastOnlineLocal = [];
 
-  InstrumentStateSubscription? _subscription;
+  Subscription<InstrumentState>? _subscription;
   CancellationTokenSource? _updatesCancellation;
   Task? _updatesTask;
   long _lastSequenceNumber;
@@ -91,14 +92,15 @@
 
     try
     {
-      _subscription = await InstrumentService.SubscribeToInstrumentStateAsync();
+      _subscription = await CircuitManager
+        .UseAuthenticatedCircuitAsync(InstrumentManager.SubscribeToInstrumentStateAsync);
 
-      foreach (var state in _subscription.InitialSnapshot.Instruments)
+      foreach (var state in _subscription.Snapshot.Items)
       {
         ApplyState(state);
       }
 
-      _lastSequenceNumber = _subscription.InitialSnapshot.SequenceNumber;
+      _lastSequenceNumber = _subscription.Snapshot.SequenceNumber;
       _isLoading = false;
       _updatesCancellation = new CancellationTokenSource();
       _updatesTask = ConsumeUpdatesAsync(_subscription, _updatesCancellation.Token);
@@ -160,7 +162,7 @@
   }
 
   async Task ConsumeUpdatesAsync(
-    InstrumentStateSubscription subscription,
+    Subscription <InstrumentState> subscription,
     CancellationToken cancellationToken
   )
   {
