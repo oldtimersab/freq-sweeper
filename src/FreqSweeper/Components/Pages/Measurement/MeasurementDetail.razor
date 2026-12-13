@@ -21,19 +21,14 @@
     Role-gated controls (Redigera/Radera) are hidden entirely for users who
     neither own the measurement nor are admins — not just disabled.
 *@
-@page "/matningar/{id:guid}"
-@attribute [Authorize]
 @rendermode InteractiveServer
 @using System.Globalization
 @using System.Security.Claims
-@using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Identity
 @inject AuthenticationStateProvider AuthProvider
 @inject UserManager<User> UserManager
 @inject MeasurementRepository Repository
 @inject NavigationManager Navigation
-
-<PageTitle>FreqSweeper – Mätresultat</PageTitle>
 
 <div class="detail-page">
   @if (!Loaded)
@@ -48,18 +43,18 @@
         Inget mätresultat finns med den angivna identifieraren. Det kan ha
         tagits bort, eller så är länken felaktig.
       </p>
-      <a class="btn btn-outline-secondary" href="matningar">Tillbaka till listan</a>
+      <a class="btn btn-outline-secondary" href="measurements">Tillbaka till listan</a>
     </div>
   }
   else if (LoadError is not null)
   {
     <p class="detail-error">@LoadError</p>
-    <a class="btn btn-outline-secondary" href="matningar">Tillbaka till listan</a>
+    <a class="btn btn-outline-secondary" href="measurements">Tillbaka till listan</a>
   }
   else if (_sweep is not null)
   {
     <div class="detail-header">
-      <a class="detail-back" href="matningar">← Tillbaka till listan</a>
+      <a class="detail-back" href="measurements">← Tillbaka till listan</a>
       <h1>@_sweep.Name</h1>
       <div class="detail-meta">
         <span class="detail-meta-item">
@@ -346,7 +341,7 @@
     if (await Repository.DeleteAsync(_sweep.Id, CurrentUserId.Value, IsAdmin))
     {
       // Per guidelines: deleting returns to the previous page (the list).
-      Navigation.NavigateTo("/matningar");
+      Navigation.NavigateTo("/measurements");
     }
   }
 }

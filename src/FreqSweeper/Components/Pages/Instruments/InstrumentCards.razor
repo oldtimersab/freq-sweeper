@@ -1,14 +1,11 @@
-@page "/"
+﻿@rendermode InteractiveServer
 @using Microsoft.AspNetCore.Authorization
-@attribute [Authorize]
-@rendermode InteractiveServer
 @implements IAsyncDisposable
+@attribute [Authorize]
 @inject AuthenticationStateProvider AuthProvider
 @inject CircuitManager CircuitManager
 @inject IInstrumentManager InstrumentManager
 @inject ILogger<Instruments> Logger
-
-<PageTitle>FreqSweeper – Instrument</PageTitle>
 
 <div class="instruments-page">
   <div class="instruments-header">
@@ -110,7 +107,7 @@
     {
       Logger.LogError(exception, "Could not subscribe to instrument state.");
       _isLoading = false;
-      _errorMessage = "Kunde inte ansluta till instrumenten. Ladda om sidan för att försöka igen.";
+      _errorMessage = "Could not connect to instruments. Reload the page to try again.";
       StateHasChanged();
     }
   }
@@ -181,7 +178,7 @@
           if (update.SequenceNumber != _lastSequenceNumber + 1)
           {
             _errorMessage =
-              "Instrumentuppdateringar är ur synk. Ladda om sidan för att hämta status igen.";
+                "Instrument updates are out of sync. Reload this page to refresh the state.";
             sequenceGap = true;
             StateHasChanged();
             return;
@@ -214,13 +211,14 @@
         await InvokeAsync(() =>
         {
           _errorMessage ??=
-            "Anslutningen till instrumenten avbröts. Ladda om sidan för att ansluta igen.";
+                "The instrument update stream has ended. Reload this page to reconnect.";
           StateHasChanged();
         });
       }
     }
     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
     {
+        Logger.LogInformation("Instrument state stream ended due to cancellation.");
     }
     catch (Exception exception)
     {
@@ -228,7 +226,7 @@
       await InvokeAsync(() =>
       {
         _errorMessage =
-          "Kunde inte ta emot instrumentuppdateringar. Ladda om sidan för att ansluta igen.";
+            "Instrument updates could not be received. Reload this page to reconnect.";
         StateHasChanged();
       });
     }

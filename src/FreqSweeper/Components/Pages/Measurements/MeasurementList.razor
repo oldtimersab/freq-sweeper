@@ -4,18 +4,13 @@
     and delete build on top of it. Role-gated controls are hidden entirely —
     not just disabled — for users without permission (project guidelines).
 *@
-@page "/matningar"
-@attribute [Authorize]
 @rendermode InteractiveServer
 @using System.Globalization
 @using System.Security.Claims
-@using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Identity
 @inject AuthenticationStateProvider AuthProvider
 @inject UserManager<User> UserManager
 @inject MeasurementRepository Repository
-
-<PageTitle>FreqSweeper – Mätresultatlista</PageTitle>
 
 <div class="measurements-page">
   <div class="measurements-header">
@@ -106,7 +101,7 @@
             @foreach (var item in FilteredItems)
             {
               <tr class="@RowClass(item)">
-                <td><a href="matningar/@item.MeasurementId">@item.MeasurementName</a></td>
+                <td><a href="measurement/@item.MeasurementId">@item.MeasurementName</a></td>
                 <td>@item.InstrumentName</td>
                 <td>@(item.UserName ?? "—")</td>
                 <td class="mono">@FormatStartedAt(item.StartedAt)</td>

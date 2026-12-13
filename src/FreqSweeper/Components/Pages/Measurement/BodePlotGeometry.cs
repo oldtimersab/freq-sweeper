@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace FreqSweeper.Components.Shared;
+namespace FreqSweeper.Components.Pages.Measurement;
 
 /// <summary>
 /// Pure coordinate math for the Bode plot (T3). No Blazor or other framework

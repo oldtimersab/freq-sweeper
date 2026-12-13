@@ -19,7 +19,7 @@
 @* Only TimeWaveformPlotGeometry is imported statically: it overlaps with
    BodePlotGeometry in several constant names (CanvasWidth, PlotLeft, ...),
    so the shared helpers from that class are qualified explicitly. *@
-@using static FreqSweeper.Components.Shared.TimeWaveformPlotGeometry
+@using static FreqSweeper.Components.Pages.Measurement.TimeWaveformPlotGeometry
 
 <div class="waveform-plot">
   @if (!string.IsNullOrWhiteSpace(Title))

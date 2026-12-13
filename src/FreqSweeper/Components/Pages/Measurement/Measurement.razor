@@ -1,0 +1,10 @@
+@page "/measurement/{id:guid}"
+@attribute [Authorize]
+
+<PageTitle>FreqSweeper – Mätresultat</PageTitle>
+
+<MeasurementDetail id="id" />
+
+@code {
+  [Parameter] public Guid id { get; set; }
+}

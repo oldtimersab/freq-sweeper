@@ -1,4 +1,4 @@
-namespace FreqSweeper.Components.Shared;
+namespace FreqSweeper.Components.Pages.Measurement;
 
 /// <summary>
 /// Pure coordinate math for the time-domain waveform plot (T5). No Blazor or

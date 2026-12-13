@@ -8,9 +8,12 @@
 - Use it as the target when planning file changes; don't assume every listed
   folder or project already exists.
 
-## C# design conventions
+## Coding Style
 
 - Follow the rules in `.editorconfig` in addition to these rules.
+
+### C#
+
 - Do not use primary constructors. Use conventional constructors.
 - Records must use explicit properties with `required` and `init`.
   Do not use positional records.
@@ -22,3 +25,7 @@
 - Prefer interfaces for application service contracts.
 - Order members by: fields, properties, constructors, methods.
 - Then order by readonly, private, protected, public.
+
+### Razor Components
+
+- Directives order: @page, @rendermode, @using, @implements, @attribute, @inject
