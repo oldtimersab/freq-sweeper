@@ -1,12 +1,5 @@
-using FreqSweeper.Models;
-using FreqSweeper.Models.Entities;
-using FreqSweeper.Models.Enums;
-// Disambiguates the entity from FreqSweeper.Models.FrequencySweepPoint.
-using FrequencySweepPoint = FreqSweeper.Models.Entities.FrequencySweepPoint;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace FreqSweeper.Data.Seeding;
 
@@ -19,8 +12,8 @@ namespace FreqSweeper.Data.Seeding;
 /// </summary>
 public static class MockMeasurementSeeder
 {
-  private const string AdminUserName = "admin@localhost";
-  private const string AdminPassword = "Admin123!"; // Development-only mock credential.
+  const string AdminUserName = "admin@localhost";
+  const string AdminPassword = "Admin123!"; // Development-only mock credential.
 
   /// <summary>
   /// Seeds 3 completed frequency sweeps (10 Hz to 100 kHz, 100 log-spaced
@@ -127,7 +120,7 @@ public static class MockMeasurementSeeder
         sweepDefinitions.Length, pointCount, AdminUserName);
   }
 
-  private static async Task<User> EnsureAdminUserAsync(
+  static async Task<User> EnsureAdminUserAsync(
       UserManager<User> userManager, CancellationToken ct)
   {
     var user = await userManager.FindByNameAsync(AdminUserName);
@@ -158,7 +151,7 @@ public static class MockMeasurementSeeder
     return candidate;
   }
 
-  private static async Task<Instrument> EnsureInstrumentAsync(
+  static async Task<Instrument> EnsureInstrumentAsync(
       ApplicationDbContext db, CancellationToken ct)
   {
     var instrument = await db.Instruments.FirstOrDefaultAsync(ct);

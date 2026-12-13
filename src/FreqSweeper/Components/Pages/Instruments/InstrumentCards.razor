@@ -10,13 +10,13 @@
 <div class="instruments-page">
   <div class="instruments-header">
     <div>
-      <h1>Instrument</h1>
-      <p class="instruments-subtitle">Konfigurerade instrument och status</p>
+      <h1>Instruments</h1>
+      <p class="instruments-subtitle">Configured instruments and status</p>
     </div>
 
     @if (IsAdmin)
     {
-      <button type="button" class="btn btn-primary instruments-add-btn">+ Lägg till instrument</button>
+      <button type="button" class="btn btn-primary instruments-add-btn">+ Add instrument</button>
     }
   </div>
 
@@ -27,11 +27,11 @@
 
   @if (_isLoading)
   {
-    <p class="instruments-subtitle">Laddar instrument…</p>
+    <p class="instruments-subtitle">Loading instruments…</p>
   }
   else if (Cards.Count == 0)
   {
-    <p class="instruments-subtitle">Inga instrument är konfigurerade ännu.</p>
+    <p class="instruments-subtitle">No instruments are configured yet.</p>
   }
   else
   {
@@ -49,7 +49,7 @@
   List<InstrumentCardDto> Cards = [];
 
   // Names of the signed-in user (claim + identity), used to decide whether the
-  // current user owns an ongoing session (the "Avbryt" button).
+  // current user owns an ongoing session (the "Cancel" button).
   HashSet<string> _currentUserNameCandidates = [];
 
   readonly Dictionary<Guid, InstrumentState> _instrumentStates = [];

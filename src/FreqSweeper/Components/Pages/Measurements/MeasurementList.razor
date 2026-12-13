@@ -1,5 +1,5 @@
 @*
-    Mätresultatlista — list of measurement results (T2).
+    Measurement list (T2).
     Loads via MeasurementRepository.LoadMeasurementListAsync; filters, rename
     and delete build on top of it. Role-gated controls are hidden entirely —
     not just disabled — for users without permission (project guidelines).
@@ -14,13 +14,13 @@
 
 <div class="measurements-page">
   <div class="measurements-header">
-    <h1>Mätresultatlista</h1>
-    <p class="measurements-subtitle">Lista över mätresultat</p>
+    <h1>Measurements</h1>
+    <p class="measurements-subtitle">Recorded measurement results</p>
   </div>
 
   @if (!Loaded)
   {
-    <p class="text-muted">Laddar…</p>
+    <p class="text-muted">Loading…</p>
   }
   else if (LoadError is not null)
   {
@@ -32,7 +32,7 @@
       <label class="filter-group">
         <span class="filter-label">Instrument</span>
         <select class="form-select" @bind="SelectedInstrument">
-          <option value="">Alla</option>
+          <option value="">All</option>
           @foreach (var instrument in InstrumentOptions)
           {
             <option value="@instrument">@instrument</option>
@@ -41,20 +41,20 @@
       </label>
 
       <label class="filter-group">
-        <span class="filter-label">Tidsperiod</span>
+        <span class="filter-label">Time period</span>
         <select class="form-select" @bind="SelectedPeriod">
-          <option value="all">Alltid</option>
-          <option value="today">Idag</option>
-          <option value="7d">Senaste 7 dagarna</option>
-          <option value="30d">Senaste 30 dagarna</option>
+          <option value="all">All time</option>
+          <option value="today">Today</option>
+          <option value="7d">Last 7 days</option>
+          <option value="30d">Last 30 days</option>
         </select>
       </label>
 
       <label class="filter-group">
-        <span class="filter-label">Mätyp</span>
+        <span class="filter-label">Measurement type</span>
         <select class="form-select" @bind="SelectedKind">
-          <option value="">Alla typer</option>
-          <option value="@MeasurementKind.FrequencySweep">Frekvenssvep</option>
+          <option value="">All types</option>
+          <option value="@MeasurementKind.FrequencySweep">Frequency sweep</option>
         </select>
       </label>
 
@@ -62,9 +62,9 @@
       @if (IsAdmin)
       {
         <label class="filter-group">
-          <span class="filter-label">Användare</span>
+          <span class="filter-label">User</span>
           <select class="form-select" @bind="SelectedUser">
-            <option value="">Alla</option>
+            <option value="">All</option>
             @foreach (var user in UserOptions)
             {
               <option value="@user">@user</option>
@@ -78,7 +78,7 @@
     {
       <div class="card measurements-empty-card">
         <p class="measurements-empty">
-          @(AllItems.Count == 0 ? "Inga mätresultat." : "Inga mätresultat matchar filtren.")
+          @(AllItems.Count == 0 ? "No measurements found." : "No measurements match the selected filters.")
         </p>
       </div>
     }
@@ -88,13 +88,13 @@
         <table class="table table-hover align-middle mb-0 measurements-table">
           <thead>
             <tr>
-              <th>Namn</th>
+              <th>Name</th>
               <th>Instrument</th>
-              <th>Användare</th>
-              <th>Startad</th>
-              <th>Varaktighet</th>
+              <th>User</th>
+              <th>Started</th>
+              <th>Duration</th>
               <th>Status</th>
-              <th class="text-end">Åtgärder</th>
+              <th class="text-end">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -111,7 +111,7 @@
                   @if (item.Status == MeasurementStatus.Running)
                   {
                     <div class="progress measurements-progress" role="progressbar" aria-valuenow="@item.ProgressPercentage"
-                         aria-valuemin="0" aria-valuemax="100" aria-label="Mätningens framsteg">
+                         aria-valuemin="0" aria-valuemax="100" aria-label="Measurement progress">
                       <div class="progress-bar" style="width: @item.ProgressPercentage%"></div>
                     </div>
                   }
@@ -122,11 +122,11 @@
                     {
                       <button type="button" class="btn btn-outline-secondary btn-sm"
                               @onclick="() => StartRename(item)">
-                        Redigera
+                        Edit
                       </button>
                       <button type="button" class="btn btn-outline-danger btn-sm"
                               @onclick="() => DeleteItem(item)">
-                        Radera
+                        Delete
                       </button>
                     }
                   </div>
@@ -144,13 +144,13 @@
 {
   <div class="fs-backdrop measurements-rename-backdrop" @onclick="CancelRename">
     <div class="card measurements-rename-card" @onclick:stopPropagation="true">
-      <h2>Byt namn på mätresultat</h2>
-      <input type="text" class="form-control" placeholder="Namn" @bind="RenameText" />
+      <h2>Rename measurement</h2>
+      <input type="text" class="form-control" placeholder="Name" @bind="RenameText" />
       <div class="measurements-rename-actions">
-        <button type="button" class="btn btn-outline-secondary" @onclick="CancelRename">Avbryt</button>
+        <button type="button" class="btn btn-outline-secondary" @onclick="CancelRename">Cancel</button>
         <button type="button" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(RenameText)"
                 @onclick="SaveRename">
-          Spara
+          Save
         </button>
       </div>
     </div>
@@ -215,12 +215,12 @@
       }
       catch (Exception)
       {
-        LoadError = "Kunde inte läsa mätresultat.";
+        LoadError = "Unable to load measurements.";
       }
     }
     else
     {
-      LoadError = "Ingen inloggad användare.";
+      LoadError = "No signed-in user.";
     }
 
     Loaded = true;
@@ -242,10 +242,10 @@
 
   private static string StatusText(MeasurementStatus status) => status switch
   {
-    MeasurementStatus.Running => "Pågår",
-    MeasurementStatus.Completed => "Slutförd",
-    MeasurementStatus.Cancelled => "Avbruten",
-    _ => "Misslyckad"
+    MeasurementStatus.Running => "In progress",
+    MeasurementStatus.Completed => "Completed",
+    MeasurementStatus.Cancelled => "Cancelled",
+    _ => "Failed"
   };
 
   private bool MatchesPeriod(MeasurementListItem item) => SelectedPeriod switch

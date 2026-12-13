@@ -1,6 +1,6 @@
 @*
     Instrument card for the Instrument view.
-    Role-gated buttons (Redigera / Radera) are hidden entirely — not just
+    Role-gated buttons (Edit / Delete) are hidden entirely — not just
     disabled — for users without manage permission (frontend-design.md).
 *@
 
@@ -22,7 +22,7 @@
   @switch (Model.Status)
   {
     case InstrumentStatus.Online:
-      <p class="ic-status">Tillgänglig · ingen aktiv session</p>
+      <p class="ic-status">Available · no active session</p>
       break;
 
     case InstrumentStatus.InUse:
@@ -31,17 +31,17 @@
         <span class="ic-progress-label">@Model.ProgressPercentage %</span>
       </div>
       <div class="progress ic-progress" role="progressbar" aria-valuenow="@Model.ProgressPercentage" aria-valuemin="0"
-           aria-valuemax="100" aria-label="Mätningens framsteg">
+           aria-valuemax="100" aria-label="Measurement progress">
         <div class="progress-bar" style="width: @Model.ProgressPercentage%"></div>
       </div>
       break;
 
     case InstrumentStatus.Offline:
-      <p class="ic-mono ic-status-offline">Senast online @FormatLastOnline(Model.LastOnlineAtLocal)</p>
+      <p class="ic-mono ic-status-offline">Last online @FormatLastOnline(Model.LastOnlineAtLocal)</p>
       break;
 
     case InstrumentStatus.Failed:
-      <p class="ic-status ic-status-failed">Fel · instrumentet svarar inte</p>
+      <p class="ic-status ic-status-failed">Error · instrument is not responding</p>
       break;
   }
 
@@ -55,24 +55,22 @@
         {
           <button type="button" class="btn btn-outline-danger ic-btn ic-btn-abort"
                   @onclick="() => AbortSession.InvokeAsync(Model)">
-            Avbryt
+            Cancel
           </button>
         }
         <button type="button" class="btn btn-outline-secondary ic-btn" @onclick="() => ViewResults.InvokeAsync(Model)">
-          Se
-          resultat
+          View results
         </button>
       }
       else if (Model.CanStartSession)
       {
         <button type="button" class="btn btn-primary ic-btn" @onclick="() => StartSession.InvokeAsync(Model)">
-          Starta
-          session
+          Start session
         </button>
       }
       else
       {
-        <button type="button" class="btn btn-primary ic-btn" disabled>Starta session</button>
+        <button type="button" class="btn btn-primary ic-btn" disabled>Start session</button>
       }
     </div>
 
@@ -81,22 +79,22 @@
       {
         <button type="button" class="btn btn-outline-secondary ic-btn"
                 @onclick="() => ViewMeasurements.InvokeAsync(Model)">
-          Mätresultat
+          Measurements
         </button>
       }
       <button type="button" class="btn btn-outline-secondary ic-btn"
               @onclick="() => ViewHistory.InvokeAsync(Model)">
-        Historik
+        History
       </button>
       @if (Model.CanManage)
       {
         <button type="button" class="btn btn-outline-secondary ic-btn"
                 @onclick="() => EditInstrument.InvokeAsync(Model)">
-          Redigera
+          Edit
         </button>
         <button type="button" class="btn btn-outline-danger ic-btn ic-btn-delete"
                 @onclick="() => DeleteInstrument.InvokeAsync(Model)">
-          Radera
+          Delete
         </button>
       }
     </div>
@@ -126,7 +124,7 @@
   private string StatusLabel => Model.Status switch
   {
     InstrumentStatus.Online => "Online",
-    InstrumentStatus.InUse => "Upptagen",
+    InstrumentStatus.InUse => "In use",
     InstrumentStatus.Failed => "Fel",
     _ => "Offline"
   };
@@ -139,5 +137,5 @@
       $"{Model.ActiveSessionUserName} is performing {Model.ActiveOperationLabel} on {Model.Title}, {Model.ProgressPercentage} % done.";
 
   private static string FormatLastOnline(DateTime? at) =>
-      at?.ToString("yyyy-MM-dd HH:mm") ?? "okänd tid";
+      at?.ToString("yyyy-MM-dd HH:mm") ?? "unknown time";
 }

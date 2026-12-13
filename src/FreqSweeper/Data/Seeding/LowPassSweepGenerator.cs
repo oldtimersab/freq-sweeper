@@ -1,4 +1,4 @@
-namespace FreqSweeper.Models;
+namespace FreqSweeper.Data.Seeding;
 
 /// <summary>
 /// Pure, static generator of ideal second-order low-pass filter frequency-sweep

@@ -29,11 +29,11 @@
 
   @if (Frequency <= 0)
   {
-    <div class="waveform-plot-empty">Välj en frekvens i Bode-plotten för att se vågformen.</div>
+    <div class="waveform-plot-empty">Select a frequency in the Bode plot to view its waveform.</div>
   }
   else
   {
-    <div class="waveform-info mono" title="Parametrar för den valda frekvenspunkten">
+    <div class="waveform-info mono" title="Parameters for the selected frequency point">
       f = @BodePlotGeometry.FormatFrequency(Frequency) · T = @FormatTime(Period(Frequency)) · A = @BodePlotGeometry.FormatNumber(Amplitude) V · φ = @BodePlotGeometry.FormatNumber(PhaseDegrees)°
     </div>
 
@@ -78,13 +78,13 @@
   List<double> VoltTicks = [];
   string TracePointsAttr = "";
   string TextElements = "";
-  string AriaLabel = "Tidsdomänsvågform för vald frekvens";
+  string AriaLabel = "Time-domain waveform for selected frequency";
 
   protected override void OnParametersSet()
   {
     Refresh();
 
-    AriaLabel = string.IsNullOrWhiteSpace(Title) ? "Tidsdomänsvågform för vald frekvens" : Title;
+    AriaLabel = string.IsNullOrWhiteSpace(Title) ? "Time-domain waveform for selected frequency" : Title;
   }
 
   /// <summary>Recomputes the trace, ranges, ticks and labels.</summary>
@@ -122,7 +122,7 @@
     var sb = new StringBuilder(512);
 
     // Axis unit label.
-    sb.Append($"<text class=\"waveform-axis-unit\" x=\"{Attr(PlotLeft)}\" y=\"{Attr(PanelTop - 10)}\">Spänning (V)</text>");
+    sb.Append($"<text class=\"waveform-axis-unit\" x=\"{Attr(PlotLeft)}\" y=\"{Attr(PanelTop - 10)}\">Voltage (V)</text>");
 
     // Voltage tick labels (left axis).
     foreach (var v in VoltTicks)
@@ -139,7 +139,7 @@
     }
 
     // X-axis title.
-    sb.Append($"<text class=\"waveform-axis-title\" x=\"{Attr(PlotLeft + PlotWidth / 2)}\" y=\"{Attr(PanelBottom + 44)}\" text-anchor=\"middle\">Tid</text>");
+    sb.Append($"<text class=\"waveform-axis-title\" x=\"{Attr(PlotLeft + PlotWidth / 2)}\" y=\"{Attr(PanelBottom + 44)}\" text-anchor=\"middle\">Time</text>");
 
     return sb.ToString();
   }

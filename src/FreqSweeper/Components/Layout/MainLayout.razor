@@ -25,7 +25,7 @@
                     </span>
                     <form action="Account/Logout" method="post" class="fs-logout-form">
                         <input type="hidden" name="ReturnUrl" value="@CurrentPath" />
-                        <button type="submit" class="btn btn-outline-secondary fs-logout-btn">Logga ut</button>
+                        <button type="submit" class="btn btn-outline-secondary fs-logout-btn">Log out</button>
                     </form>
                 </Authorized>
             </AuthorizeView>
@@ -49,7 +49,7 @@
     private string CurrentPath => NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
 
     /// <summary>
-    /// The top bar (including Logga ut) is hidden on Inloggning and Registrering.
+    /// The top bar (including Log out) is hidden on login and registration pages.
     /// </summary>
     private bool IsAuthPage =>
         CurrentPath.StartsWith("Account/Login", StringComparison.OrdinalIgnoreCase) ||
@@ -67,7 +67,7 @@
     private static string DisplayName(AuthenticationState auth) =>
         auth.User.FindFirst("DisplayName")?.Value
         ?? auth.User.Identity?.Name
-        ?? "Okänd användare";
+        ?? "Unknown user";
 
     /// <summary>
     /// Appends " · Admin" when the signed-in user carries an admin claim.

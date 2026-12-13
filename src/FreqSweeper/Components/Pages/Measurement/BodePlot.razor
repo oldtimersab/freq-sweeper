@@ -75,16 +75,16 @@
 
   @if (Points is null || Points.Count == 0)
   {
-    <div class="bode-plot-empty">Inga datapunkter att visa.</div>
+    <div class="bode-plot-empty">No data points to display.</div>
   }
   else
   {
     <div class="bode-toolbar">
-      <span class="bode-range mono" title="Visat frekvensintervall">Visat intervall: @RangeText</span>
+      <span class="bode-range mono" title="Displayed frequency range">Displayed range: @RangeText</span>
       <div class="bode-zoom-controls">
-        <button type="button" class="btn btn-sm btn-outline-secondary" title="Zooma in" @onclick="ZoomIn">Zooma in</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" title="Zooma ut" @onclick="ZoomOut">Zooma ut</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" title="Återställ vy till hela mätningen" @onclick="ResetView">Återställ</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" title="Zoom in" @onclick="ZoomIn">Zoom in</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" title="Zoom out" @onclick="ZoomOut">Zoom out</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" title="Reset view to the full measurement" @onclick="ResetView">Reset</button>
       </div>
     </div>
 
@@ -267,7 +267,7 @@
   string PhasePointsAttr = "";
   string TextElements = "";
   string RangeText = "";
-  string AriaLabel = "Frekvenssvep: amplitud och fas";
+  string AriaLabel = "Frequency sweep: amplitude and phase";
 
   protected override void OnParametersSet()
   {
@@ -291,7 +291,7 @@
 
     RefreshView();
 
-    AriaLabel = string.IsNullOrWhiteSpace(Title) ? "Frekvenssvep: amplitud och fas" : Title;
+    AriaLabel = string.IsNullOrWhiteSpace(Title) ? "Frequency sweep: amplitude and phase" : Title;
   }
 
   /// <summary>
@@ -628,8 +628,8 @@
     var sb = new StringBuilder(512);
 
     // Axis unit labels.
-    sb.Append($"<text class=\"bode-axis-unit\" x=\"{Attr(PlotLeft)}\" y=\"{Attr(AmpPanelTop - 10)}\">Amplitud (dB)</text>");
-    sb.Append($"<text class=\"bode-axis-unit\" x=\"{Attr(PlotRight)}\" y=\"{Attr(PhasePanelTop - 10)}\" text-anchor=\"end\">Fas (grader)</text>");
+    sb.Append($"<text class=\"bode-axis-unit\" x=\"{Attr(PlotLeft)}\" y=\"{Attr(AmpPanelTop - 10)}\">Amplitude (dB)</text>");
+    sb.Append($"<text class=\"bode-axis-unit\" x=\"{Attr(PlotRight)}\" y=\"{Attr(PhasePanelTop - 10)}\" text-anchor=\"end\">Phase (degrees)</text>");
 
     // Amplitude tick labels (left axis).
     foreach (var db in DbTickValues)
@@ -653,7 +653,7 @@
     }
 
     // X-axis title.
-    sb.Append($"<text class=\"bode-axis-title\" x=\"{Attr(PlotLeft + PlotWidth / 2)}\" y=\"{Attr(PhasePanelBottom + 44)}\" text-anchor=\"middle\">Frekvens</text>");
+    sb.Append($"<text class=\"bode-axis-title\" x=\"{Attr(PlotLeft + PlotWidth / 2)}\" y=\"{Attr(PhasePanelBottom + 44)}\" text-anchor=\"middle\">Frequency</text>");
 
     return sb.ToString();
   }
@@ -704,7 +704,7 @@
           && PassbandGainDb >= DbMin && PassbandGainDb <= DbMax)
       {
         var gy = MapY(PassbandGainDb.Value, DbMin, DbMax, AmpPanelTop, AmpPanelBottom);
-        sb.Append($"<text class=\"bode-overlay-label bode-overlay-label-gain\" x=\"{Attr(PlotRight - 6)}\" y=\"{Attr(gy - 6)}\" text-anchor=\"end\">förstärkning {FormatNumber(PassbandGainDb.Value)} dB</text>");
+        sb.Append($"<text class=\"bode-overlay-label bode-overlay-label-gain\" x=\"{Attr(PlotRight - 6)}\" y=\"{Attr(gy - 6)}\" text-anchor=\"end\">gain {FormatNumber(PassbandGainDb.Value)} dB</text>");
       }
 
       if (ShowRippleBand && RippleDb is not null && RippleDb > 0 && PassbandGainDb is not null)
@@ -715,7 +715,7 @@
         var cy = MapY(PassbandGainDb.Value, DbMin, DbMax, AmpPanelTop, AmpPanelBottom);
         if (cy >= AmpPanelTop && cy <= AmpPanelBottom)
         {
-          sb.Append($"<text class=\"bode-overlay-label bode-overlay-label-ripple\" x=\"{Attr(PlotRight - 6)}\" y=\"{Attr(cy + 4)}\" text-anchor=\"end\">rippel {FormatNumber(RippleDb.Value)} dB</text>");
+          sb.Append($"<text class=\"bode-overlay-label bode-overlay-label-ripple\" x=\"{Attr(PlotRight - 6)}\" y=\"{Attr(cy + 4)}\" text-anchor=\"end\">ripple {FormatNumber(RippleDb.Value)} dB</text>");
         }
       }
 
