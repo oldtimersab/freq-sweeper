@@ -4,7 +4,8 @@
 @attribute [Authorize]
 @inject AuthenticationStateProvider AuthProvider
 @inject CircuitManager CircuitManager
-@inject IInstrumentManager InstrumentManager
+@* @inject IInstrumentManager InstrumentManager *@
+@inject InstrumentStateStore InstrumentStateStore
 @inject ILogger<Instruments> Logger
 
 <div class="instruments-page">
@@ -89,8 +90,9 @@
 
     try
     {
-      _subscription = await CircuitManager
-        .UseAuthenticatedCircuitAsync(InstrumentManager.SubscribeToInstrumentStateAsync);
+      _subscription = InstrumentStateStore.Subscribe();
+      @* _subscription = await CircuitManager
+        .UseAuthenticatedCircuitAsync(InstrumentManager.SubscribeToInstrumentStateAsync); *@
 
       foreach (var state in _subscription.Snapshot.Items)
       {

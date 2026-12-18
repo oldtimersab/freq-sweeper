@@ -33,10 +33,9 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
-builder.Services.AddSingleton<SessionFactory>();
-builder.Services.AddSingleton<IInstrumentManager, MockInstrumentManager>();
+builder.Services.AddSingleton<InstrumentStateStore>();
+builder.Services.AddHostedService<MockInstrumentStateGenerator>();
 builder.Services.AddSingleton<MeasurementRepository>();
-
 builder.Services.AddIdentityCore<User>(options =>
     {
         options.SignIn.RequireConfirmedAccount = true;

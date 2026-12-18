@@ -5,14 +5,19 @@ namespace FreqSweeper.Models.Dtos;
 /// <summary>
 /// Describes a measurement list item used for the measurement list view.
 /// </summary>
-public sealed record MeasurementListItem
+public record MeasurementListItem
 {
     /// <summary>
     /// The database primary key corresponding to this item.
     /// </summary>
     public required Guid MeasurementId { get; init; }
 
+    /// <summary>
+    /// A name to represent this measurement. Initially generated from current
+    /// date and time 
+    /// </summary>
     public required string MeasurementName { get; init; }
+
     public required MeasurementKind Kind { get; init; }
     public required DateTime StartedAt { get; init; }
     public required TimeSpan Duration { get; init; }

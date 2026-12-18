@@ -46,15 +46,20 @@ public class MeasurementRepository(
             .Where(s => s.Id == measurementId)
             .Select(s => new FrequencySweepDto
             {
-                Id = s.Id,
-                Name = s.Name,
+                MeasurementId = s.Id,
+                MeasurementName = s.Name,
+                Kind = MeasurementKind.FrequencySweep,
                 StartedAt = s.StartedAt,
-                CompletedAt = s.CompletedAt,
-                UserName = s.User.UserName,
+                Duration = s.CompletedAt - s.StartedAt,
+                UserName = s.User.DisplayName,
                 InstrumentName = s.Instrument.Name,
-                StartFrequency = s.StartFrequency,
-                StopFrequency = s.StopFrequency,
-                NumberOfPoints = s.NumberOfPoints,
+                Parameters = new FrequencySweepParameters
+                {
+                    StartFrequency = s.StartFrequency,
+                    StopFrequency = s.StopFrequency,
+                    NumberOfPoints = s.NumberOfPoints,
+                    Logarithmic = true,
+                },
                 Ripple = s.Ripple,
                 CutoffFrequency = s.CutoffFrequency,
                 Points = s.Points
@@ -62,10 +67,15 @@ public class MeasurementRepository(
                     .Select(p => new FrequencySweepPointDto
                     {
                         Frequency = p.Frequency,
+                        MeasuredFrequency = null,
+                        InputVoltage = 1,
                         OutputVoltage = p.OutputVoltage,
+                        Gain = p.OutputVoltage,
                         Phase = p.Phase
                     })
-                    .ToList()
+                    .ToList(),
+                Status = MeasurementStatus.Completed,
+                ProgressPercentage = 100,
             })
             .SingleAsync(ct);
     }

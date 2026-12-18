@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/FreqSweeper.ScpiSweepTest/FreqSweeper.ScpiSweepTest.csproj" />
     <Project Path="src/FreqSweeper/FreqSweeper.csproj" />
   </Folder>
   <Folder Name="/tests/">

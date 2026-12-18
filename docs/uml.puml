@@ -1,0 +1,84 @@
+@startuml
+skinparam nodesep 100
+skinparam ranksep 100
+skinparam classAttributeIconSize 0
+
+class InstrumentCardsPage <<transient>>
+class MeasurementListPage <<transient>>
+class MeasurementDetailPage <<transient>>
+
+class InstrumentManager <<scoped>> {
+  + CreateInstrumentAsync(instrument : CreateInstrumentModel)
+  + UpdateInstrumentAsync(instrument : UpdateInstrumentModel)
+  + DeleteInstrumentAsync(instrumentId : Guid)
+  + SubscribeToInstrumentStateAsync()
+}
+
+class MeasurementManager <<scoped>> {
+  + StartFrequencySweepAsync(instrumentId : Guid, parameters : FrequencySweepParameters) : Task<Guid>
+  + DeleteMeasurementAsync(measurementId : Guid)
+  + SubscribeToMeasurementAsync()
+  + SubscribeToMeasurementListAsync()
+}
+
+class InstrumentMonitor <<hosted singleton>>
+
+class InstrumentStateStore <<singleton>> {
+  + LeaseInstrumentAsync(instrumentId : Guid) : Task<InstrumentLease>
+  + Insert(instrument : InstrumentDto) : void
+  + Subscribe() : Subscription<InstrumentState>
+}
+
+class InstrumentLease <<nested lease>> {
+  + Update(instrument : InstrumentState)
+  + Delete()
+}
+
+
+class InstrumentSessionFactory <<singleton>> {
+  + CreateInstrumentSessionAsync(instrument : InstrumentDto) : Rtb22Session
+}
+
+class IDbContextFactory<ApplicationDbContext> <<singleton>>
+
+class Rtb22Session <<transient>> {
+  + ReadInstrumentIdentityAsync() : Task<InstrumentIdentity>
+  + RunFrequencySweepAsync() : IAsyncEnumerable<FrequencySweepPointDto>
+}
+
+InstrumentCardsPage --> InstrumentManager : subscribes & CRUD with auth
+InstrumentCardsPage --> MeasurementManager : starts measurement with auth
+
+
+MeasurementListPage --> MeasurementManager : subscribes & CRUD with auth
+MeasurementDetailPage --> MeasurementManager : subscribes & CRUD with auth
+
+InstrumentManager --> InstrumentStateStore : subscribes & CRUD using lease
+InstrumentManager --> IDbContextFactory : saves instruments
+
+MeasurementManager --> InstrumentStateStore : subscribes & CRUD using lease
+MeasurementManager --> InstrumentSessionFactory : uses to open session
+MeasurementManager --> IDbContextFactory : saves measurements
+
+InstrumentMonitor --> InstrumentStateStore : subscribes & sets status using lease
+InstrumentMonitor --> InstrumentSessionFactory : uses to open session
+InstrumentMonitor --> IDbContextFactory : updates *IDN? info
+
+InstrumentSessionFactory *-- Rtb22Session : opened for each probe
+
+InstrumentStateStore *-- InstrumentLease : issues exclusive leases
+
+
+
+
+note right of InstrumentStateStore
+  LeaseInstrumentAsync rejects InUse state.
+  Active measurement owner holds its lease.
+end note
+
+note right of InstrumentMonitor
+  BackgroundService that runs
+  in parallel with the application.
+end note
+
+@enduml

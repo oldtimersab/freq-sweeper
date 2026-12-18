@@ -163,7 +163,7 @@
         var sx = MapX(_selectedPoint.Frequency, ViewFMin, ViewFMax, PlotLeft, PlotRight);
         <g class="bode-selection">
           <line x1="@Attr(sx)" y1="@AmpPanelTop" x2="@Attr(sx)" y2="@PhasePanelBottom" />
-          <circle cx="@Attr(sx)" cy="@Attr(MapY(ToDb(_selectedPoint.OutputVoltage), DbMin, DbMax, AmpPanelTop, AmpPanelBottom))" r="4.5" />
+          <circle cx="@Attr(sx)" cy="@Attr(MapY(ToDb(_selectedPoint.Gain), DbMin, DbMax, AmpPanelTop, AmpPanelBottom))" r="4.5" />
           <circle cx="@Attr(sx)" cy="@Attr(MapY(_selectedPoint.Phase, PhaseMin, PhaseMax, PhasePanelTop, PhasePanelBottom))" r="4.5" />
         </g>
       }
@@ -370,7 +370,7 @@
     }
 
     // Y-axes re-fit to the visible points when zooming.
-    var dbValues = visible.Select(p => ToDb(p.OutputVoltage)).ToList();
+    var dbValues = visible.Select(p => ToDb(p.Gain)).ToList();
     DbMin = dbValues.Min();
     DbMax = dbValues.Max();
     PadRange(ref DbMin, ref DbMax, fraction: 0.05, minPadding: 1);
@@ -388,7 +388,7 @@
 
     AmplitudePointsAttr = string.Join(' ', drawn.Select(p =>
         $"{Attr(MapX(p.Frequency, ViewFMin, ViewFMax, PlotLeft, PlotRight))}," +
-        $"{Attr(MapY(ToDb(p.OutputVoltage), DbMin, DbMax, AmpPanelTop, AmpPanelBottom))}"));
+        $"{Attr(MapY(ToDb(p.Gain), DbMin, DbMax, AmpPanelTop, AmpPanelBottom))}"));
     PhasePointsAttr = string.Join(' ', drawn.Select(p =>
         $"{Attr(MapX(p.Frequency, ViewFMin, ViewFMax, PlotLeft, PlotRight))}," +
         $"{Attr(MapY(p.Phase, PhaseMin, PhaseMax, PhasePanelTop, PhasePanelBottom))}"));

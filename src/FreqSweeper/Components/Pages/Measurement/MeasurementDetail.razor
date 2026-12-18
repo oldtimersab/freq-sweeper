@@ -55,7 +55,7 @@
   {
     <div class="detail-header">
       <a class="detail-back" href="measurements">← Back to measurements</a>
-      <h1>@_sweep.Name</h1>
+      <h1>@_sweep.MeasurementName</h1>
       <div class="detail-meta">
         <span class="detail-meta-item">
           <span class="detail-meta-label">Instrument</span>
@@ -71,7 +71,7 @@
         </span>
         <span class="detail-meta-item">
           <span class="detail-meta-label">Duration</span>
-          <span class="mono">@FormatDuration(_sweep.CompletedAt - _sweep.StartedAt)</span>
+          <span class="mono">@FormatDuration(_sweep.Duration)</span>
         </span>
       </div>
       @if (CanManage)
@@ -96,7 +96,7 @@
         <tbody>
           <tr>
             <td>Cutoff frequency</td>
-            <td class="mono">@BodePlotGeometry.FormatFrequency(_sweep.CutoffFrequency)</td>
+            <td class="mono">@BodePlotGeometry.FormatFrequency(_sweep.CutoffFrequency ?? 0)</td>
             <td class="detail-params-visa">
               <input class="form-check-input" type="checkbox" @bind="_showCutoff"
                      aria-label="Show cutoff frequency on the frequency response plot" />
@@ -112,7 +112,7 @@
           </tr>
           <tr>
             <td>Passband ripple</td>
-            <td class="mono">@BodePlotGeometry.FormatNumber(_sweep.Ripple) dB</td>
+            <td class="mono">@BodePlotGeometry.FormatNumber(_sweep.Ripple ?? 0) dB</td>
             <td class="detail-params-visa">
               <input class="form-check-input" type="checkbox" @bind="_showRipple"
                      aria-label="Show passband ripple on the frequency response plot" />
@@ -235,8 +235,8 @@
         passband = _sweep.Points.ToList();
       }
 
-      double maxDb = passband.Max(p => BodePlotGeometry.ToDb(p.OutputVoltage));
-      double minDb = passband.Min(p => BodePlotGeometry.ToDb(p.OutputVoltage));
+      double maxDb = passband.Max(p => BodePlotGeometry.ToDb(p.Gain));
+      double minDb = passband.Min(p => BodePlotGeometry.ToDb(p.Gain));
       return (maxDb + minDb) / 2;
     }
   }
@@ -302,7 +302,7 @@
     }
 
     Renaming = true;
-    RenameText = _sweep.Name;
+    RenameText = _sweep.MeasurementName;
   }
 
   private void CancelRename() => Renaming = false;
@@ -320,9 +320,9 @@
       return;
     }
 
-    if (await Repository.RenameAsync(_sweep.Id, newName, CurrentUserId.Value, IsAdmin))
+    if (await Repository.RenameAsync(_sweep.MeasurementId, newName, CurrentUserId.Value, IsAdmin))
     {
-      _sweep = _sweep with { Name = newName };
+      _sweep = _sweep with { MeasurementName = newName };
     }
 
     Renaming = false;
@@ -338,7 +338,7 @@
     // TODO: abort the live session via SessionManager when deleting an
     // ongoing run. With mock data all runs are completed, so the simple
     // delete path is sufficient for now.
-    if (await Repository.DeleteAsync(_sweep.Id, CurrentUserId.Value, IsAdmin))
+    if (await Repository.DeleteAsync(_sweep.MeasurementId, CurrentUserId.Value, IsAdmin))
     {
       // Per guidelines: deleting returns to the previous page (the list).
       Navigation.NavigateTo("/measurements");

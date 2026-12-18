@@ -7,6 +7,7 @@
   differ from the current checkout.
 - Use it as the target when planning file changes; don't assume every listed
   folder or project already exists.
+- Don't take files that are in a directory called Unused into account when making architectural decisions.
 
 ## Coding Style
 
