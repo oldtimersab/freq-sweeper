@@ -1,5 +1,80 @@
 # Aktivitetslogg - Automated Frequency Sweep Using an Oscilloscope, projektgrupp 1
 
+## Vecka 51 (2026-12-18)
+
+**Skrivare denna vecka:** Mikael Baer
+
+**Sprint:** Sprint 0
+
+### 1. Veckans mål
+
+*Vad ville gruppen åstadkomma den här veckan? Under en sprint: Sprint Goal.*
+
+- Skriva projektrapport (avsnitt 1 & 2).
+
+- Utkast för UML-diagram är skapat.
+
+- Allt är mergeat till 'main' branchen.
+
+- Testprojekt är skapade. En för unit test, en för frontend-test och en för integrationstest.
+
+### 2. Gjort
+
+*Det som blev klart eller kom en bit på väg, med länk till issue eller pull request.*
+
+- [UML-diagram](https://github.com/oldtimersab/freq-sweeper/blob/main/docs/uml.puml)
+
+- Projektrapporten är påbörjad, avsnitt 1 är nästintill klart.
+
+### 3. Beslut
+
+*Beslut: vad ni bestämde, varför, och vem som var med (till exempel PO). Länk om
+beslutet finns i en issue.*
+
+- Inga beslut denna vecka.
+
+### 4. Hinder och problem
+
+*Vad som hindrade er eller är oklart, och vem som tar tag i det. Vad ni behöver
+från PO.*
+
+- Inget hinder i nuläget.
+
+### 5. Vad vi ändrar till nästa vecka
+
+*En sak ni gör annorlunda, och hur det gick med förra veckans ändring.*
+
+- Inget specifikt i nuläget.
+
+### 6. AI-användning
+
+*Var gruppen använde AI-verktyg, enligt beslutet med handledaren, och vem som granskade
+resultatet. Skriv "ingen" om ni inte använde AI.*
+
+- AI har använts som hjälp vid planering av arkitekturen och framtagning av
+  UML-diagram. Dessutom har AI producerat kod innehållande klasser enligt UML-diagrammet
+  för att testa funktionsdugligheten för den planerade arkitekturen.
+
+### 7. Plan och utfall (frivilligt, från gruppens planering)
+
+*Till exempel: planerade backlogposter denna vecka: 5, klara: 3. Vad var
+svårare eller lättare än vi trodde? Inga timmar per person.*
+
+- **Nästa veckas mål:**
+  - Forsatt arbete med Avsnitt 2 i projektraporten.
+  - Forsatt arbete med UML-diagram, samt andra diagram som ska inkluderas i rapporten.
+
+### Vid sprintgräns (fyll i den vecka en sprint slutar)
+
+*Har vi sett över gruppens beslut om AI-användning med PO? Behöver vår
+Definition of Done ändras? Vilken ändring tar vi med till nästa sprint?*
+
+- Inte vid sprintgräns vid skrivning av loggen.
+
+---
+
+# Aktivitetslogg - Automated Frequency Sweep Using an Oscilloscope, projektgrupp 1
+
 ## Vecka 50 (2026-12-11)
 
 **Skrivare denna vecka:** Elias Olofsson
