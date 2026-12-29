@@ -1,0 +1,76 @@
+---
+title: FreqSweeper - Running a Frequency Sweep (Sprint 1, Simple Version)
+config:
+  sequence:
+    actorFontSize: 14
+---
+
+sequenceDiagram
+    autonumber
+    actor User
+
+    box Blazor pages (transient)
+        participant Cards as InstrumentCards<br>Page
+        participant Detail as Measurement<br>Detail<br>Page
+    end
+
+    participant Manager as Measurement<br>Manager<br>(scoped)
+    participant Store as InstrumentState<br>Store<br>(singleton)
+    participant Factory as Instrument<br>SessionFactory<br>(singleton)
+    participant Session as Rtb22Session<br>(transient)
+    participant Db as IDbContext<br>Factory
+    participant Scope as RTB22<br> oscilloscope
+
+    Note over User,Cards: App already started locally as admin, user<br> is on the instruments page and<br> sees live status
+    Cards->>Store: subscribe (via InstrumentManager)
+    Store-->>Cards: instrument states (Online/Offline)
+
+    User->>Cards: Start sweep
+    Cards-->>User: Popup asking for sweep parameters
+    User->>Cards: Enter start/stop frequency,<br>points, spacing, confirm
+    Cards->>Manager: StartFrequencySweepAsync(instrumentId, parameters)
+
+    Manager->>Store: LeaseInstrumentAsync(instrumentId)
+    alt Instrument is InUse
+        Store-->>Manager: reject (InstrumentInUseException)
+        Manager-->>Cards: error, sweep not started
+        Cards-->>User: show failure message
+    else Instrument available
+        Store-->>Manager: InstrumentLease (exclusive)
+        Manager->>Store: lease.Update(InUse)
+        Store-->>Cards: publish InUse update
+        Cards-->>User: card shows instrument as in use
+
+        Manager->>Db: create measurement row (status: ongoing)
+        Db-->>Manager: measurementId
+        Manager-->>Cards: measurementId
+        Cards-->>User: navigate to measurement detail page
+
+        Manager->>Factory: CreateInstrumentSessionAsync(instrument)
+        Factory-->>Manager: opened Rtb22Session
+        Manager->>Session: RunFrequencySweepAsync(parameters)
+        Session->>Scope: capture current setup, configure sweep (SCPI)
+
+        Detail->>Manager: SubscribeToMeasurementAsync(measurementId)
+        Manager-->>Detail: ongoing measurement + pushed point updates
+
+        loop Each sweep point
+            Session->>Scope: set frequency, SING, query measurements
+            Scope-->>Session: measured voltages, phase, frequency
+            Session-->>Manager: FrequencySweepPointDto
+            Manager->>Db: persist frequency sweep point
+            Manager-->>Detail: push updated measurement over SignalR circuit
+            Detail-->>User: re-render Bode plot and table with new point
+        end
+
+        Session->>Scope: restore original instrument setup
+        Session-->>Manager: sweep finished
+
+        Manager->>Db: mark measurement complete
+        Manager->>Store: lease.Update(Online)
+        Store-->>Cards: publish Online update
+        Manager->>Session: dispose session
+        Manager->>Store: release lease
+    end
+
+    Note over Manager,Store: InstrumentMonitor runs in parallel but its<br>ReserveAsync calls are rejected while<br> the sweep holds the lease
